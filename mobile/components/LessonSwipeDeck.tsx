@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, Animated, PanResponder, Dimensions } from "react-native";
-import { WebView } from "react-native-webview";
 import { colors } from "@/lib/styles";
 
 export type DeckLessonState = { done: boolean; locked: boolean; needsSubscription: boolean };
@@ -17,10 +16,8 @@ type Props = {
   // Fired whenever the top card changes, so the parent can stop a video that was playing on the
   // card that just swiped away.
   onIndexChange?: () => void;
+  // The lesson currently open in the player panel above the deck (if any).
   playingId: string | null;
-  playbackLoading: string | null;
-  playbackError: Record<string, string | null>;
-  embedUrlFor: (lessonId: string) => string | null;
 };
 
 const SCREEN_W = Dimensions.get("window").width;
@@ -45,9 +42,6 @@ export default function LessonSwipeDeck({
   onMarkDone,
   onIndexChange,
   playingId,
-  playbackLoading,
-  playbackError,
-  embedUrlFor,
 }: Props) {
   const n = lessons.length;
   const [index, setIndex] = useState(Math.min(Math.max(initialIndex, 0), Math.max(n - 1, 0)));
@@ -119,8 +113,6 @@ export default function LessonSwipeDeck({
 
   const lesson = lessons[index];
   const state = getState(lesson, index);
-  const isPlaying = playingId === lesson.id;
-  const embedUrl = embedUrlFor(lesson.id);
   const isLast = index === n - 1;
 
   function renderCardBody(l: any, i: number, interactive: boolean) {
@@ -138,18 +130,11 @@ export default function LessonSwipeDeck({
           </View>
         </View>
 
-        {playing && interactive && embedUrl ? (
-          <WebView source={{ uri: embedUrl }} style={{ width: "100%", height: 190, borderRadius: 14, marginTop: 14, backgroundColor: "#000" }} />
-        ) : (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontSize: 64 }}>{st.done ? "✅" : icon}</Text>
-          </View>
-        )}
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ fontSize: 64 }}>{st.done ? "✅" : icon}</Text>
+        </View>
 
-        {interactive && isPlaying && playbackLoading === l.id && <Text style={{ color: colors.muted, marginTop: 8 }}>Loading video…</Text>}
-        {interactive && playbackError[l.id] ? <Text style={{ color: "#B3261E", marginTop: 8, fontSize: 14 }}>{playbackError[l.id]}</Text> : null}
-
-        <Text numberOfLines={playing ? 1 : 3} style={{ fontSize: 22, fontWeight: "800", color: colors.ink, marginTop: playing ? 10 : 0 }}>
+        <Text numberOfLines={3} style={{ fontSize: 22, fontWeight: "800", color: colors.ink }}>
           {l.pinned ? "📌 " : ""}
           {l.title}
         </Text>
@@ -158,13 +143,13 @@ export default function LessonSwipeDeck({
         {interactive && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: 14 }}>
             <TouchableOpacity
-              onPress={() => !st.locked && onPlay(l.id)}
+              onPress={() => !st.locked && !playing && onPlay(l.id)}
               disabled={st.locked}
-              accessibilityLabel={playing ? "Close video" : "Play lesson"}
+              accessibilityLabel={playing ? "Now playing" : "Play lesson"}
               style={{ flex: 1, backgroundColor: st.locked ? "rgba(0,0,0,0.12)" : colors.ink, borderRadius: 14, paddingVertical: 13, alignItems: "center" }}
             >
               <Text style={{ color: st.locked ? colors.muted : "white", fontWeight: "700", fontSize: 16 }}>
-                {st.locked ? "Finish the previous lesson first" : playing ? "Close video" : st.done ? "Watch again" : "Play lesson"}
+                {st.locked ? "Finish the previous lesson first" : playing ? "Now playing ↑" : st.done ? "Watch again" : "Play lesson"}
               </Text>
             </TouchableOpacity>
             {!st.locked && !st.needsSubscription && !st.done && (

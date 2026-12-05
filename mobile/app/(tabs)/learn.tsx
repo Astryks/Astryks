@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, TextInput, Modal, Image, Alert } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useNavigation } from "@react-navigation/native";
 import { collection, getDocs, query, where, orderBy, doc, updateDoc, increment, getDoc } from "firebase/firestore";
-import { WebView } from "react-native-webview";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
@@ -11,6 +10,7 @@ import { colors } from "@/lib/styles";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
 import SubscriptionDisclosure from "@/components/SubscriptionDisclosure";
 import LessonSwipeDeck from "@/components/LessonSwipeDeck";
+import LessonPlayerPanel from "@/components/LessonPlayerPanel";
 import { purchaseSubscription, waitForActiveSubscription, PlanId } from "@/lib/purchases";
 import { detectCountryCode, getLocalizedPricing, PRICE_CURRENCY_NOTE } from "@/lib/geo";
 import { fallbackDisplayPricing, resolveDisplayPricing, DisplayPricing } from "@/lib/pricing";
@@ -103,6 +103,7 @@ export default function LearnScreen() {
   const [justMastered, setJustMastered] = useState<string | null>(null);
   // Lessons are shown as a swipeable card deck by default; "list" is the original vertical timeline.
   const [lessonView, setLessonView] = useState<"cards" | "list">("cards");
+  const scrollRef = useRef<ScrollView>(null);
   // Keyed by subjectId (not a single flat number) — each subject gets its OWN 10 minutes, so
   // Music running out doesn't affect Art. Values come straight from the server's own count
   // (getLessonPlayback/reportPreviewProgress responses), never computed purely client-side.
@@ -331,7 +332,7 @@ export default function LearnScreen() {
   if (active) {
     return (
       <>
-      <ScrollView style={{ backgroundColor: colors.paper }} contentContainerStyle={{ padding: 16, paddingTop: 56 }}>
+      <ScrollView ref={scrollRef} style={{ backgroundColor: colors.paper }} contentContainerStyle={{ padding: 16, paddingTop: 56 }}>
         <TouchableOpacity
           onPress={() => {
             setActive(null);
@@ -402,6 +403,27 @@ export default function LearnScreen() {
             length IS your progress through the course, matching the web app's Learn page. The
             single "current" stop (first not-done, unlocked lesson) gets a yellow ring so it's
             obvious where to pick up. */}
+        {playingId && lessons.some((l) => l.id === playingId) && (
+          <LessonPlayerPanel
+            lessons={lessons}
+            currentId={playingId}
+            embedUrl={playback[playingId]?.bunnyVideoId ? bunnyEmbedUrl(playback[playingId]!) : null}
+            loading={playbackLoading === playingId}
+            error={playbackError[playingId] ?? null}
+            accent={accentFor(active.id).accent}
+            accentLight={accentFor(active.id).light}
+            getState={(lesson, i) => {
+              const done = completed.has(lesson.id);
+              const prevDone = i === 0 || completed.has(lessons[i - 1].id);
+              const locked = !done && !prevDone;
+              const needsSubscription = !done && !locked && subscribed === false && previewRemainingBySubject[active.id] === 0;
+              return { done, locked, needsSubscription };
+            }}
+            onSelect={playLesson}
+            onClose={() => setPlayingId(null)}
+            onLessonEnded={(id) => { if (!completed.has(id)) markComplete(id); }}
+          />
+        )}
         {lessons.length > 0 && (
           <View style={{ flexDirection: "row", alignSelf: "flex-start", backgroundColor: "rgba(0,0,0,0.06)", borderRadius: 999, padding: 3, marginBottom: 16 }}>
             {(["cards", "list"] as const).map((mode) => (
@@ -432,13 +454,9 @@ export default function LearnScreen() {
               const needsSubscription = !done && !locked && subscribed === false && previewRemainingBySubject[active.id] === 0;
               return { done, locked, needsSubscription };
             }}
-            onPlay={playLesson}
+            onPlay={(id) => { scrollRef.current?.scrollTo({ y: 0, animated: true }); playLesson(id); }}
             onMarkDone={markComplete}
-            onIndexChange={() => setPlayingId(null)}
             playingId={playingId}
-            playbackLoading={playbackLoading}
-            playbackError={playbackError}
-            embedUrlFor={(id) => (playback[id]?.bunnyVideoId ? bunnyEmbedUrl(playback[id]!) : null)}
           />
         )}
         {lessonView === "list" && lessons.map((lesson, i) => {
@@ -469,7 +487,7 @@ export default function LearnScreen() {
               )}
               <View style={{ marginBottom: 18 }}>
                 <TouchableOpacity
-                  onPress={() => !locked && playLesson(lesson.id)}
+                  onPress={() => { if (!locked) { scrollRef.current?.scrollTo({ y: 0, animated: true }); playLesson(lesson.id); } }}
                   style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
                   disabled={locked}
                 >
@@ -512,18 +530,6 @@ export default function LearnScreen() {
                     </TouchableOpacity>
                   )}
                 </TouchableOpacity>
-                {playingId === lesson.id && playbackLoading === lesson.id && (
-                  <Text style={{ color: colors.muted, marginTop: 10 }}>Loading video…</Text>
-                )}
-                {playbackError[lesson.id] && (
-                  <Text style={{ color: "#B3261E", marginTop: 10, fontSize: 15 }}>{playbackError[lesson.id]}</Text>
-                )}
-                {playingId === lesson.id && playback[lesson.id]?.bunnyVideoId && (
-                  <WebView
-                    source={{ uri: bunnyEmbedUrl(playback[lesson.id]!) }}
-                    style={{ width: "100%", height: 200, borderRadius: 12, marginTop: 10 }}
-                  />
-                )}
               </View>
             </View>
           );
