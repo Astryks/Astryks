@@ -9,6 +9,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { colors } from "@/lib/styles";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
 import SubscriptionDisclosure from "@/components/SubscriptionDisclosure";
+import SubjectSwipeDeck, { DeckSubject } from "@/components/SubjectSwipeDeck";
+import SubjectDetailScreen from "@/components/SubjectDetailScreen";
 import LessonSwipeDeck from "@/components/LessonSwipeDeck";
 import LessonPlayerPanel from "@/components/LessonPlayerPanel";
 import { purchaseSubscription, waitForActiveSubscription, PlanId } from "@/lib/purchases";
@@ -109,6 +111,8 @@ export default function LearnScreen() {
   // (getLessonPlayback/reportPreviewProgress responses), never computed purely client-side.
   const [previewRemainingBySubject, setPreviewRemainingBySubject] = useState<Record<string, number>>({});
   const [previewExhaustedSubject, setPreviewExhaustedSubject] = useState<{ id: string; name: string; lessonId: string } | null>(null);
+  // Non-subscribers land on a subject's detail screen (trailer + plans) before any lessons.
+  const [detail, setDetail] = useState<any | null>(null);
   const [subscribeLoadingPlan, setSubscribeLoadingPlan] = useState<PlanId | null>(null);
   const [subscribeError, setSubscribeError] = useState<string | null>(null);
   // True while we're waiting for the Qonversion webhook to land in Firestore right after a
@@ -177,9 +181,18 @@ export default function LearnScreen() {
     setLessons(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
   }
 
+  // Subscribers go straight to the masterclasses; everyone else sees the detail screen first.
+  function selectSubject(subject: any) {
+    if (subscribed) openSubject(subject);
+    else {
+      setSubscribeError(null);
+      setDetail(subject);
+    }
+  }
+
   function openSubjectById(subjectId: string) {
     const subject = (subjects ?? []).find((s) => s.id === subjectId);
-    if (subject) openSubject(subject);
+    if (subject) selectSubject(subject);
   }
 
   const subjectNameById: Record<string, string> = Object.fromEntries(
@@ -310,6 +323,12 @@ export default function LearnScreen() {
       // we don't want to strand someone who really did just pay on a stuck "Confirming…" state.
       setSubscribed(true);
       setPreviewExhaustedSubject(null);
+      // Bought from a subject's detail screen: take them straight into its masterclasses.
+      if (detail) {
+        const d = detail;
+        setDetail(null);
+        openSubject(d);
+      }
       if (active && pendingLessonId) {
         playLesson(pendingLessonId);
       }
@@ -326,6 +345,33 @@ export default function LearnScreen() {
       <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.paper }}>
         <ActivityIndicator color={colors.ink} />
       </View>
+    );
+  }
+
+  if (detail && !active) {
+    const ac = accentFor(detail.id);
+    return (
+      <SubjectDetailScreen
+        name={detail.name ?? detail.id}
+        tagline={detail.tagline}
+        description={detail.description}
+        trailerUrl={detail.trailerUrl}
+        image={THUMBNAILS[detail.id] ?? (detail.thumbnailUrl ? { uri: detail.thumbnailUrl } : undefined)}
+        icon={ICONS[detail.id] ?? detail.icon ?? "⭐"}
+        accent={ac.accent}
+        accentLight={ac.light}
+        pricing={pricing}
+        loadingPlan={subscribeLoadingPlan}
+        confirming={confirmingPurchase}
+        error={subscribeError}
+        onSubscribe={handleSubscribeFromPreview}
+        onTryPreview={() => {
+          const d = detail;
+          setDetail(null);
+          openSubject(d);
+        }}
+        onBack={() => setDetail(null)}
+      />
     );
   }
 
@@ -675,60 +721,27 @@ export default function LearnScreen() {
           </ScrollView>
         )
       ) : (
-        <View style={{ alignItems: "center", gap: 28 }}>
-          {subjectCards(subjects).map((card: any) => {
-            const subject = subjects.find((s) => s.id === card.id);
-            if (card.comingSoon || !subject) {
-              return (
-                <View key={card.id} style={{ alignItems: "center", gap: 10, opacity: 0.5 }}>
-                  <View
-                    style={{
-                      width: card.size, height: card.size, borderRadius: card.size / 2,
-                      backgroundColor: "rgba(0,0,0,0.06)", borderWidth: 1.5, borderColor: colors.line + "1A", borderStyle: "dashed",
-                      alignItems: "center", justifyContent: "center",
-                    }}
-                  >
-                    <Text style={{ fontSize: 31 }}>{ICONS[card.id] ?? subject?.icon ?? "⭐"}</Text>
-                  </View>
-                  <View style={{ alignItems: "center" }}>
-                    <Text style={{ fontWeight: "700", fontSize: 17 }}>{card.name}</Text>
-                    <Text style={{ fontSize: 15, color: colors.muted }}>{card.tagline}</Text>
-                    <Text style={{ fontSize: 13, color: colors.muted, marginTop: 2 }}>Coming soon</Text>
-                  </View>
-                </View>
-              );
-            }
-            const subjectColor = card.id === "music" ? colors.music : card.id === "art" ? colors.art : colors.brand;
-            return (
-              <TouchableOpacity key={card.id} onPress={() => openSubject(subject)} style={{ alignItems: "center", gap: 10 }}>
-                <View style={{ width: card.size, height: card.size, borderRadius: card.size / 2, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 6, elevation: 3, backgroundColor: colors.accent, borderWidth: 3, borderColor: subjectColor }}>
-                  {THUMBNAILS[card.id] || subject.thumbnailUrl ? (
-                    <Image source={THUMBNAILS[card.id] ?? { uri: subject.thumbnailUrl }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-                  ) : (
-                    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-                      <Text style={{ fontSize: card.size * 0.32 }}>{ICONS[card.id] ?? subject.icon ?? "⭐"}</Text>
-                    </View>
-                  )}
-                  {subjectTier[card.id] && (
-                    <View
-                      style={{
-                        position: "absolute", top: 6, right: 6, width: 28, height: 28, borderRadius: 14,
-                        backgroundColor: "white", alignItems: "center", justifyContent: "center",
-                        shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 3, elevation: 2,
-                      }}
-                    >
-                      <Text style={{ fontSize: 16 }}>{subjectTier[card.id]!.emoji}</Text>
-                    </View>
-                  )}
-                </View>
-                <View style={{ alignItems: "center" }}>
-                  <Text style={{ fontWeight: "700", fontSize: 19, color: subjectColor }}>{card.name}</Text>
-                  <Text style={{ fontSize: 15, color: colors.muted }}>{card.tagline}</Text>
-                </View>
-              </TouchableOpacity>
-            );
+        <SubjectSwipeDeck
+          subjects={subjectCards(subjects).map((card: any): DeckSubject => {
+            const subject = subjects.find((x) => x.id === card.id);
+            const ac = accentFor(card.id);
+            return {
+              id: card.id,
+              name: card.name,
+              tagline: card.comingSoon || !subject ? "Coming soon" : card.tagline,
+              image: THUMBNAILS[card.id] ?? (subject?.thumbnailUrl ? { uri: subject.thumbnailUrl } : undefined),
+              icon: ICONS[card.id] ?? subject?.icon ?? "⭐",
+              accent: ac.accent,
+              accentLight: ac.light,
+              comingSoon: !!card.comingSoon || !subject,
+              tier: subjectTier[card.id] ?? null,
+            };
           })}
-        </View>
+          onOpen={(id) => {
+            const subject = subjects.find((x) => x.id === id);
+            if (subject) selectSubject(subject);
+          }}
+        />
       )}
     </ScrollView>
   );
