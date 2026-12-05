@@ -12,6 +12,8 @@ import SubscriptionBanner from "@/components/SubscriptionBanner";
 import { SubjectsSkeleton } from "@/components/Skeleton";
 import LessonPlayer from "@/components/LessonPlayer";
 import LessonCards from "@/components/LessonCards";
+import SubjectDeck, { DeckSubject } from "@/components/SubjectDeck";
+import SubjectDetail from "@/components/SubjectDetail";
 
 const completeLessonFn = httpsCallable(functions, "completeLesson");
 const getLessonPlaybackFn = httpsCallable(functions, "getLessonPlayback");
@@ -95,6 +97,8 @@ function LearnPageContent() {
   const [allLessons, setAllLessons] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSubject, setActiveSubject] = useState<any | null>(null);
+  // Non-subscribers who tap a subject land on its detail page (trailer + plans) first.
+  const [detailSubject, setDetailSubject] = useState<any | null>(null);
   const [lessons, setLessons] = useState<any[]>([]);
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
   // Tracks which single lesson's "Mark done" click is in flight — previously this button had no
@@ -159,9 +163,15 @@ function LearnPageContent() {
     setLessons(lessonsSnap.docs.map((d) => ({ id: d.id, ...d.data() })));
   }
 
+  // Subscribers go straight to the masterclasses; everyone else sees the detail page first.
+  function selectSubject(subject: any) {
+    if (subscribed) openSubject(subject);
+    else setDetailSubject(subject);
+  }
+
   function openSubjectById(subjectId: string) {
     const subject = (subjects ?? []).find((s) => s.id === subjectId);
-    if (subject) openSubject(subject);
+    if (subject) selectSubject(subject);
   }
 
   const subjectNameById: Record<string, string> = Object.fromEntries(
@@ -274,11 +284,30 @@ function LearnPageContent() {
     return <p className="text-ink/50 text-center py-16">Loading…</p>;
   }
 
+  if (detailSubject && !activeSubject) {
+    const a = accentFor(detailSubject.id);
+    const card = SUBJECT_CARDS.find((c) => c.id === detailSubject.id);
+    return (
+      <SubjectDetail
+        subject={{ ...detailSubject, icon: SUBJECT_ICONS[detailSubject.id] ?? detailSubject.icon }}
+        image={detailSubject.thumbnailUrl ?? card?.thumbnail ?? `/subjects/${detailSubject.id}.jpg`}
+        accent={a.accent}
+        accentLight={a.light}
+        onBack={() => setDetailSubject(null)}
+        onTryPreview={() => {
+          const sub = detailSubject;
+          setDetailSubject(null);
+          openSubject(sub);
+        }}
+      />
+    );
+  }
+
   if (activeSubject) {
     return (
       <div className="pb-16">
         <PageBackground color="#FAE9E9" />
-        <button onClick={() => setActiveSubject(null)} className="text-sm text-ink/50 mb-4">
+        <button onClick={() => { setActiveSubject(null); setDetailSubject(null); }} className="text-sm text-ink/50 mb-4">
           ← Subjects
         </button>
         <SubscriptionBanner />
@@ -570,52 +599,27 @@ function LearnPageContent() {
       ) : subjects === null ? (
         <SubjectsSkeleton />
       ) : (
-      <div className="flex flex-col items-center gap-8">
-        {subjectCards(subjects).map((card: any) => {
-          const subject = subjects.find((s) => s.id === card.id);
-          if (card.comingSoon || !subject) {
-            return (
-              <div key={card.id} className="flex flex-col items-center gap-3 opacity-50">
-                <div
-                  className="rounded-full flex items-center justify-center bg-ink/10 border-2 border-dashed border-ink/20"
-                  style={{ width: card.size, height: card.size }}
-                >
-                  <span className="text-3xl">{SUBJECT_ICONS[card.id] ?? "⭐"}</span>
-                </div>
-                <div className="text-center">
-                  <p className="font-display font-semibold">{card.name}</p>
-                  <p className="text-sm text-ink/50">{card.tagline}</p>
-                  <p className="text-xs text-ink/40 mt-0.5">Coming soon</p>
-                </div>
-              </div>
-            );
-          }
-          return (
-            <button key={card.id} onClick={() => openSubject(subject)} className="flex flex-col items-center gap-3">
-              <div className="rounded-full overflow-hidden relative shadow-md" style={{ width: card.size, height: card.size }}>
-                {card.thumbnail ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={card.thumbnail} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="w-full h-full bg-ink/5 flex items-center justify-center text-6xl">{SUBJECT_ICONS[card.id] ?? subject.icon ?? "⭐"}</span>
-                )}
-                {subjectTier[card.id] && (
-                  <span
-                    className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-white flex items-center justify-center text-sm shadow"
-                    title={subjectTier[card.id]!.label}
-                  >
-                    {subjectTier[card.id]!.emoji}
-                  </span>
-                )}
-              </div>
-              <div className="text-center">
-                <p className="font-display font-semibold text-lg">{card.name}</p>
-                <p className="text-sm text-ink/50">{card.tagline}</p>
-              </div>
-            </button>
-          );
+      <SubjectDeck
+        subjects={subjectCards(subjects).map((card: any): DeckSubject => {
+          const subject = subjects.find((x) => x.id === card.id);
+          const ac = accentFor(card.id);
+          return {
+            id: card.id,
+            name: card.name,
+            tagline: card.comingSoon || !subject ? "Coming soon" : card.tagline,
+            image: card.thumbnail ?? `/subjects/${card.id}.jpg`,
+            icon: SUBJECT_ICONS[card.id] ?? subject?.icon ?? "⭐",
+            accent: ac.accent,
+            accentLight: ac.light,
+            comingSoon: !!card.comingSoon || !subject,
+            tier: subjectTier[card.id] ?? null,
+          };
         })}
-      </div>
+        onOpen={(id) => {
+          const subject = subjects.find((x) => x.id === id);
+          if (subject) selectSubject(subject);
+        }}
+      />
       )}
     </div>
   );
