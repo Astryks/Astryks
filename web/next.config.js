@@ -30,7 +30,7 @@ const CSP = [
   // stricter nonce-based policy would require a bigger refactor to support. This still blocks the
   // main real-world risk a CSP defends against here — an attacker-controlled *external* script or
   // style domain — even though it doesn't fully close inline-script injection.
-  "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com https://apis.google.com",
+  "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com https://apis.google.com https://assets.mediadelivery.net",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' https: blob:",

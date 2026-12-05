@@ -10,6 +10,8 @@ import { useRequireAuth } from "@/lib/useRequireAuth";
 import PageBackground from "@/components/PageBackground";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
 import { SubjectsSkeleton } from "@/components/Skeleton";
+import LessonPlayer from "@/components/LessonPlayer";
+import LessonCards from "@/components/LessonCards";
 
 const completeLessonFn = httpsCallable(functions, "completeLesson");
 const getLessonPlaybackFn = httpsCallable(functions, "getLessonPlayback");
@@ -31,6 +33,21 @@ function formatMinutesSeconds(totalSeconds: number): string {
 }
 
 const SUBJECT_ICONS: Record<string, string> = { music: "🎵", art: "🎨" };
+
+// Card colours for the lesson cards: Music/Art keep their own accents; any other subject (added in
+// Firestore without a code change) gets a stable colour picked from its id.
+function accentFor(id: string): { accent: string; light: string } {
+  if (id === "music") return { accent: "#6FA184", light: "#E1F0E6" };
+  if (id === "art") return { accent: "#9B87C4", light: "#EEEAF7" };
+  const palette = [
+    { accent: "#3FC1B0", light: "#DFF5F1" },
+    { accent: "#E85D5D", light: "#FFF6F1" },
+    { accent: "#EFC13B", light: "#FBF1CF" },
+  ];
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % palette.length;
+  return palette[h];
+}
 
 const SUBJECT_CARDS: {
   id: string;
@@ -85,6 +102,8 @@ function LearnPageContent() {
   // clicking looked like it did nothing, and there was no way to tell the click even registered.
   const [completingId, setCompletingId] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
+  // Lessons show as swipeable cards by default; "list" is the original vertical timeline.
+  const [lessonView, setLessonView] = useState<"cards" | "list">("cards");
   const [playback, setPlayback] = useState<Record<string, { bunnyVideoId: string; bunnyLibraryId: string; bunnyToken: string | null; bunnyTokenExpires: number | null; subjectId: string | null } | null>>({});
   const [playbackLoading, setPlaybackLoading] = useState<string | null>(null);
   const [viewedIds, setViewedIds] = useState<Set<string>>(new Set());
@@ -311,7 +330,59 @@ function LearnPageContent() {
             stops turns yellow once the stop above it is done — so the yellow line's length IS
             your progress through the course, not just a decorative divider. The single "current"
             stop (first not-done lesson) gets a glowing ring so it's obvious where to pick up. */}
-        <div className="flex flex-col items-center">
+        {playingId && lessons.some((l) => l.id === playingId) && (
+          <LessonPlayer
+            lessons={lessons}
+            currentId={playingId}
+            embedUrl={playback[playingId]?.bunnyVideoId ? bunnyEmbedUrl(playback[playingId]!) : null}
+            loading={playbackLoading === playingId}
+            error={playbackError[playingId] ?? null}
+            getState={(lesson, i) => {
+              const done = completedIds.has(lesson.id);
+              const prevDone = i === 0 || completedIds.has(lessons[i - 1].id);
+              return { done, locked: !done && !prevDone };
+            }}
+            onSelect={playLesson}
+            onClose={() => setPlayingId(null)}
+            onLessonEnded={(id) => {
+              if (!completedIds.has(id)) markComplete(id);
+            }}
+          />
+        )}
+        {lessons.length > 0 && (
+          <div className="inline-flex rounded-full bg-ink/5 p-1 mb-5">
+            {(["cards", "list"] as const).map((mode) => (
+              <button
+                key={mode}
+                onClick={() => {
+                  setLessonView(mode);
+                  setPlayingId(null);
+                }}
+                className={`px-4 py-1.5 rounded-full text-sm font-semibold transition ${lessonView === mode ? "bg-white shadow-sm" : "text-ink/50"}`}
+              >
+                {mode === "cards" ? "Cards" : "Timeline"}
+              </button>
+            ))}
+          </div>
+        )}
+        {lessonView === "cards" && lessons.length > 0 && (
+          <LessonCards
+            key={activeSubject.id}
+            lessons={lessons}
+            initialIndex={Math.max(0, lessons.findIndex((l) => !completedIds.has(l.id)))}
+            accent={accentFor(activeSubject.id).accent}
+            accentLight={accentFor(activeSubject.id).light}
+            icon={SUBJECT_ICONS[activeSubject.id] ?? activeSubject.icon ?? "⭐"}
+            getState={(lesson, i) => {
+              const done = completedIds.has(lesson.id);
+              const prevDone = i === 0 || completedIds.has(lessons[i - 1].id);
+              return { done, locked: !done && !prevDone };
+            }}
+            onPlay={playLesson}
+            playingId={playingId}
+          />
+        )}
+        <div className={lessonView === "list" || lessons.length === 0 ? "flex flex-col items-center" : "hidden"}>
           {lessons.map((lesson, i) => {
             const done = completedIds.has(lesson.id);
             const prevDone = i === 0 || completedIds.has(lessons[i - 1].id);
@@ -385,21 +456,6 @@ function LearnPageContent() {
                     </button>
                   )}
                 </div>
-                {playingId === lesson.id && playbackLoading === lesson.id && (
-                  <p className="text-sm text-ink/50 mt-3">Loading video…</p>
-                )}
-                {playingId === lesson.id && playback[lesson.id]?.bunnyVideoId && (
-                  <iframe
-                    src={bunnyEmbedUrl(playback[lesson.id]!)}
-                    className="w-full aspect-video bg-ink rounded-xl mt-3"
-                    style={{ border: "none" }}
-                    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-                    allowFullScreen
-                  />
-                )}
-                {playbackError[lesson.id] && (
-                  <p className="text-sm text-red-600 mt-3">{playbackError[lesson.id]}</p>
-                )}
               </div>
             );
           })}
