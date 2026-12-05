@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, Animated, PanResponder, Dimensions } from "react-native";
+import { View, Text, Image, TouchableOpacity, Animated, PanResponder, Dimensions } from "react-native";
 import { colors } from "@/lib/styles";
 
 export type DeckLessonState = { done: boolean; locked: boolean; needsSubscription: boolean };
@@ -10,6 +10,7 @@ type Props = {
   accent: string;
   accentLight: string;
   icon: string;
+  image?: any;
   getState: (lesson: any, index: number) => DeckLessonState;
   onPlay: (lessonId: string) => void;
   onMarkDone: (lessonId: string) => void;
@@ -37,6 +38,7 @@ export default function LessonSwipeDeck({
   accent,
   accentLight,
   icon,
+  image,
   getState,
   onPlay,
   onMarkDone,
@@ -139,18 +141,28 @@ export default function LessonSwipeDeck({
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <View
             style={{
-              width: 116,
-              height: 116,
-              borderRadius: 58,
+              width: 128,
+              height: 128,
+              borderRadius: 64,
               backgroundColor: "rgba(255,255,255,0.78)",
               alignItems: "center",
               justifyContent: "center",
-              borderWidth: 8,
-              borderColor: accent + "26",
+              borderWidth: 6,
+              borderColor: accent + "40",
+              overflow: "hidden",
             }}
           >
-            <Text style={{ fontSize: 58 }}>{st.done ? "✅" : icon}</Text>
+            {image ? (
+              <Image source={image} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+            ) : (
+              <Text style={{ fontSize: 58 }}>{icon}</Text>
+            )}
           </View>
+          {st.done && (
+            <View style={{ position: "absolute", bottom: 40, right: "50%", marginRight: -62, width: 34, height: 34, borderRadius: 17, backgroundColor: "white", alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ fontSize: 20 }}>✅</Text>
+            </View>
+          )}
         </View>
 
         <Text numberOfLines={3} style={{ fontSize: 25, fontWeight: "800", color: colors.ink, lineHeight: 30 }}>

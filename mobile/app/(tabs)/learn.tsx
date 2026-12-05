@@ -493,6 +493,7 @@ export default function LearnScreen() {
             accent={accentFor(active.id).accent}
             accentLight={accentFor(active.id).light}
             icon={ICONS[active.id] ?? active.icon ?? "⭐"}
+            image={THUMBNAILS[active.id] ?? (active.thumbnailUrl ? { uri: active.thumbnailUrl } : undefined)}
             getState={(lesson, i) => {
               const done = completed.has(lesson.id);
               const prevDone = i === 0 || completed.has(lessons[i - 1].id);

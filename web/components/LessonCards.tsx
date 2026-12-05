@@ -9,6 +9,7 @@ type Props = {
   accent: string;
   accentLight: string;
   icon: string;
+  image?: string;
   getState: (lesson: any, index: number) => PlayerLessonState;
   onPlay: (lessonId: string) => void;
   playingId: string | null;
@@ -18,11 +19,12 @@ const THRESHOLD = 90; // px of horizontal drag that counts as a swipe
 
 // Tinder-style stack of lesson cards: drag (touch or mouse) the top card away, or use the buttons /
 // arrow keys, to move to the next lesson. After the last lesson it wraps back to the first.
-export default function LessonCards({ lessons, initialIndex = 0, accent, accentLight, icon, getState, onPlay, playingId }: Props) {
+export default function LessonCards({ lessons, initialIndex = 0, accent, accentLight, icon, image, getState, onPlay, playingId }: Props) {
   const n = lessons.length;
   const [index, setIndex] = useState(Math.min(Math.max(initialIndex, 0), Math.max(n - 1, 0)));
   const [dx, setDx] = useState(0);
   const [flying, setFlying] = useState<0 | 1 | -1>(0);
+  const [imgBroken, setImgBroken] = useState(false);
   const startX = useRef<number | null>(null);
   const moved = useRef(false);
 
@@ -162,10 +164,16 @@ export default function LessonCards({ lessons, initialIndex = 0, accent, accentL
 
           <div className="relative flex-1 flex items-center justify-center">
             <div
-              className="flex items-center justify-center rounded-full text-6xl"
-              style={{ width: 120, height: 120, background: "rgba(255,255,255,.75)", boxShadow: `0 0 0 10px ${accent}1f, inset 0 -6px 16px ${accent}22` }}
+              className="relative flex items-center justify-center rounded-full text-6xl"
+              style={{ width: 132, height: 132, background: "rgba(255,255,255,.75)", boxShadow: `0 0 0 10px ${accent}1f, inset 0 -6px 16px ${accent}22` }}
             >
-              {st.done ? "✅" : icon}
+              {image && !imgBroken ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={image} alt="" draggable={false} onError={() => setImgBroken(true)} className="w-full h-full rounded-full object-cover" />
+              ) : (
+                icon
+              )}
+              {st.done && <span className="absolute -bottom-1 -right-1 w-9 h-9 rounded-full bg-white shadow flex items-center justify-center text-xl">✅</span>}
             </div>
           </div>
 

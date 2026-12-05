@@ -402,6 +402,7 @@ function LearnPageContent() {
             accent={accentFor(activeSubject.id).accent}
             accentLight={accentFor(activeSubject.id).light}
             icon={SUBJECT_ICONS[activeSubject.id] ?? activeSubject.icon ?? "⭐"}
+            image={activeSubject.thumbnailUrl ?? SUBJECT_CARDS.find((c) => c.id === activeSubject.id)?.thumbnail ?? `/subjects/${activeSubject.id}.jpg`}
             getState={(lesson, i) => {
               const done = completedIds.has(lesson.id);
               const prevDone = i === 0 || completedIds.has(lessons[i - 1].id);
