@@ -17,6 +17,31 @@ Last updated: 2026-09-18 AEST. This document is the single source of truth for w
   `securePostMediaOnHide` continues to migrate on hide/flag (Admin SDK; unaffected by Storage
   rules). Once legacy is empty, follow-up: flip legacy read to `allow read: if false`.
 
+## Lesson video & transcript scraping protection
+
+**Goal:** a bot must not be able to pull the whole lesson library (videos or transcripts).
+
+- **No public path to the files.** Bunny video/library IDs live only in the server-only `lessonPlayback` collection (clients can't read it); the public `lessons` docs hold titles/order only. **Never store transcripts or captions text in `lessons` or any other client-readable doc** — if transcripts are added, put them in a server-only collection and serve them through a gated callable like `getLessonPlayback`.
+- **Signed, expiring playback.** `getLessonPlayback` requires a signed-in account, applies the subscription / free-preview gate, signs a short-lived Bunny token, and fails closed if the signing key is missing.
+- **Rate limits (`functions/index.js`):** 30 calls / 10 min and **80 lesson opens / 24 h per account**; free-preview playback is additionally capped at **150 / 24 h per network address** (salted hash only, no raw IPs stored) so throwaway guest accounts can't each farm a fresh preview.
+- **Terms:** Section 10 forbids scraping/recording and automated access, and reserves the right to suspend accounts.
+- **robots.txt** already disallows `/learn` and the other signed-in areas.
+
+**Bunny dashboard settings (cannot be set from code — owner applies when uploading):** Stream library → Security: keep *Token Authentication* ON; add *Allowed domains* `astryks.com` and `www.astryks.com`; turn ON *Block Direct URL File Access*; turn OFF *MP4 Fallback* and any public *Original file* access; keep captions behind token auth (no public caption URLs); consider *MediaCage DRM* for the paid library. After changing them, play a lesson on web and in the iOS app to confirm both still load.
+
+**Still to do:** enforce Firebase App Check on `getLessonPlayback` once the mobile app sends App Check tokens (enforcing earlier would block the app).
+
+## User data protection & encryption
+
+- **In transit:** everything is HTTPS (HSTS on the web app; Firebase/Stripe/Bunny SDKs use TLS).
+- **At rest:** Firestore, Storage, Auth and Secret Manager data are AES-256 encrypted by Google Cloud automatically. Secrets (Stripe, Bunny, email, Qonversion) live in Secret Manager, not in code.
+- **Credentials:** passwords are hashed by Firebase Auth; card/bank details never touch our servers (Stripe/Apple/Google); the Privacy Lock PIN is hashed on-device in the iOS Keychain / Android Keystore (`expo-secure-store`) and never leaves the phone.
+- **Access control:** Firestore/Storage rules are owner-only for personal data; sensitive collections (`payoutAccounts`, `prizePayouts`, `refundRequests`, `rateLimits`, `lessonPlayback`, …) are denied to clients entirely.
+- **Data minimisation:** no raw IP addresses are stored (the per-IP limits keep only a salted hash); member emails are masked in server logs (`maskEmail`).
+- **Deliberately NOT end-to-end encrypted: direct messages.** Apple Guideline 1.2 requires us to filter objectionable content and act on reports within 24 hours; E2EE would make that impossible, and would lose messages on a lost/new device. DMs are protected by rules + at-rest encryption instead. Revisit only with a design that keeps moderation (e.g. client-side scanning on report).
+- **Legacy cash-prize payout details:** `submitPrizePayoutDetails` is disabled (`_legacy_`, not exported), so nothing new is collected, but old `prizePayouts` docs may still hold bank/PayID text. Once past payouts are reconciled, delete that collection (data minimisation) — or application-encrypt it if it must be kept.
+- **Open items:** retention rule for stale anonymous guest accounts; a "download my data" export; Firebase App Check enforcement once mobile sends tokens.
+
 ## What's protected today
 
 **Data isolation & privacy**

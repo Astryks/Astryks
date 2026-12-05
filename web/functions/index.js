@@ -88,7 +88,7 @@ exports.detectCountryFromIp = onCall({ memory: "512MiB" }, async (request) => {
 // stop single-account abuse without adding new infrastructure. It can't stop someone spreading
 // the same abuse across many different accounts; that's what fetchLinkPreview's SSRF/private-IP
 // checks and Firebase App Check (see lib/firebase.ts) are for instead.
-async function enforceRateLimit(uid, action, { max, windowMs }) {
+async function enforceRateLimit(uid, action, { max, windowMs, message }) {
   const ref = db.collection("rateLimits").doc(`${uid}_${action}`);
   const now = Date.now();
   let limited = false;
@@ -106,8 +106,23 @@ async function enforceRateLimit(uid, action, { max, windowMs }) {
     tx.update(ref, { count: admin.firestore.FieldValue.increment(1) });
   });
   if (limited) {
-    throw new HttpsError("resource-exhausted", "You're doing that too often — please try again in a few minutes.");
+    throw new HttpsError("resource-exhausted", message || "You're doing that too often — please try again in a few minutes.");
   }
+}
+
+// Email addresses are personal data — keep them out of Cloud Logging. "jane@example.com" -> "j***@example.com".
+function maskEmail(email) {
+  const [user, domain] = String(email || "").split("@");
+  return domain ? `${user.slice(0, 1)}***@${domain}` : "***";
+}
+
+// Stable, non-reversible key for per-IP limits — only a salted SHA-256 prefix is ever stored (in the
+// rateLimits collection), never the IP address itself.
+function ipLimitKey(request, purpose) {
+  const raw = request.rawRequest;
+  const ip = raw?.ip || String(raw?.headers?.["x-forwarded-for"] || "").split(",")[0].trim();
+  if (!ip) return null;
+  return "ip_" + crypto.createHash("sha256").update(`astryks:${purpose}:${ip}`).digest("hex").slice(0, 32);
 }
 
 // Merges a per-platform subscription update onto users/{uid}, deriving the overall
@@ -998,6 +1013,15 @@ exports.getLessonPlayback = onCall({ secrets: [BUNNY_STREAM_TOKEN_KEY] }, async 
   // client could defeat even a short-lived signed token below by simply re-calling this in a tight
   // loop to keep minting new ones instead of ever running out.
   await enforceRateLimit(request.auth.uid, "getLessonPlayback", { max: 30, windowMs: 10 * 60 * 1000 });
+  // Anti-scraping ceiling: the 10-minute limit above stops a tight loop, but a bot (even on a paid
+  // account) could still pull every lesson slowly over a day. No real viewer opens anywhere near
+  // this many lessons in 24 hours, so a daily cap per account makes bulk-downloading the whole
+  // library impractical without getting in a normal member's way.
+  await enforceRateLimit(request.auth.uid, "getLessonPlaybackDaily", {
+    max: 80,
+    windowMs: 24 * 60 * 60 * 1000,
+    message: "You've opened a lot of lessons today — please come back tomorrow to keep watching.",
+  });
 
   const lessonId = request.data?.lessonId;
   if (!lessonId) {
@@ -1015,6 +1039,18 @@ exports.getLessonPlayback = onCall({ secrets: [BUNNY_STREAM_TOKEN_KEY] }, async 
     const userSnap = await db.doc(`users/${request.auth.uid}`).get();
     const isActive = userSnap.data()?.subscriptionStatus === "active";
     if (!isActive) {
+      // Free preview is per account, and guests are throwaway anonymous accounts — so a bot could
+      // mint endless guest accounts and farm 10 free minutes from each. Cap free-preview playback
+      // per network address too (hashed; see ipLimitKey) so new accounts from the same place can't
+      // reset the allowance. Generous enough for a shared household/office connection.
+      const ipKey = ipLimitKey(request, "free-preview");
+      if (ipKey) {
+        await enforceRateLimit(ipKey, "getLessonPlaybackFreePreview", {
+          max: 150,
+          windowMs: 24 * 60 * 60 * 1000,
+          message: "There's been a lot of free-preview activity from your network today — subscribe for unlimited access, or try again tomorrow.",
+        });
+      }
       const usedBySubject = userSnap.data()?.freePreviewSecondsUsed || {};
       const secondsUsed = (subjectId && usedBySubject[subjectId]) || 0;
       freePreviewSecondsRemaining = FREE_PREVIEW_SECONDS_ALLOWED - secondsUsed;
@@ -2160,7 +2196,7 @@ const _legacy_approvePrizeWinnerAnnouncement = onCall(
           html,
         });
       } catch (err) {
-        console.error("approvePrizeWinnerAnnouncement: failed to email winner", email, err);
+        console.error("approvePrizeWinnerAnnouncement: failed to email winner", maskEmail(email), err);
       }
     }
 
@@ -3183,7 +3219,7 @@ exports.onProfileCreated = onDocumentCreated(
     try {
       await sendWelcomeEmailTo(email, displayName);
     } catch (err) {
-      console.error("onProfileCreated: failed to send welcome email to", email, err);
+      console.error("onProfileCreated: failed to send welcome email to", maskEmail(email), err);
     }
   }
 );
@@ -3218,7 +3254,7 @@ exports.notifySignOut = onCall({ secrets: [SUPPORT_EMAIL_USER, SUPPORT_EMAIL_PAS
   try {
     await sendBrandedEmail(email, buildSignOutEmail(request.auth.token.name));
   } catch (err) {
-    console.error(`notifySignOut: failed to send to ${email}`, err);
+    console.error(`notifySignOut: failed to send to ${maskEmail(email)}`, err);
   }
   return { ok: true };
 });
@@ -3255,7 +3291,7 @@ exports.requestPrivacyLockReset = onCall({ secrets: [SUPPORT_EMAIL_USER, SUPPORT
   try {
     await sendBrandedEmail(email, buildPrivacyLockResetEmail(request.auth.token.name, code));
   } catch (err) {
-    console.error(`requestPrivacyLockReset: failed to send to ${email}`, err);
+    console.error(`requestPrivacyLockReset: failed to send to ${maskEmail(email)}`, err);
     throw new HttpsError("internal", "Couldn't send the reset code — please try again.");
   }
   return { ok: true, email };

@@ -123,7 +123,9 @@ export default function TermsClient() {
         post anything illegal, harassing, hateful, sexually exploitative (especially involving
         minors — we have zero tolerance for this and will report it to the relevant authorities), or
         infringing someone else's rights; use bots, purchased likes/followers, multiple accounts, or any
-        other artificial means to inflate likes; scrape or resell course content; impersonate anyone;
+        other artificial means to inflate likes; scrape, record, download or resell course videos or transcripts, or use bots, scrapers or other
+        automated tools to access them (we limit and monitor lesson access, and may suspend accounts that
+        try to bypass those limits); impersonate anyone;
         or interfere with the Service's normal operation. Every post can be reported with the in-app
         Report button, and you can block any abusive member from their profile at any time — see
         Section 3. We review reports and act on them, including removing content and suspending or
