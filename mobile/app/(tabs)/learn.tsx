@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { colors } from "@/lib/styles";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
 import SubscriptionDisclosure from "@/components/SubscriptionDisclosure";
+import LessonSwipeDeck from "@/components/LessonSwipeDeck";
 import { purchaseSubscription, waitForActiveSubscription, PlanId } from "@/lib/purchases";
 import { detectCountryCode, getLocalizedPricing, PRICE_CURRENCY_NOTE } from "@/lib/geo";
 import { fallbackDisplayPricing, resolveDisplayPricing, DisplayPricing } from "@/lib/pricing";
@@ -27,6 +28,21 @@ function bunnyEmbedUrl(p: { bunnyLibraryId: string; bunnyVideoId: string; bunnyT
   return `${base}?token=${p.bunnyToken}&expires=${p.bunnyTokenExpires}`;
 }
 const ICONS: Record<string, string> = { music: "🎵", art: "🎨" };
+
+// Card colours for the lesson swipe deck: Music/Art keep their own accents, every other subject
+// (added from Firestore without an app update) gets a stable colour picked from its id.
+function accentFor(id: string): { accent: string; light: string } {
+  if (id === "music") return { accent: colors.music, light: colors.musicLight };
+  if (id === "art") return { accent: colors.art, light: colors.artLight };
+  const palette = [
+    { accent: colors.teal, light: colors.tealLight },
+    { accent: colors.brand, light: colors.brandLight },
+    { accent: colors.highlight, light: "#FBF1CF" },
+  ];
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % palette.length;
+  return palette[h];
+}
 const THUMBNAILS: Record<string, any> = {
   music: require("@/assets/music-preview.jpg"),
   art: require("@/assets/art-preview.jpg"),
@@ -85,6 +101,8 @@ export default function LearnScreen() {
   const [viewedIds, setViewedIds] = useState<Set<string>>(new Set());
   const [subscribed, setSubscribed] = useState<boolean | null>(null);
   const [justMastered, setJustMastered] = useState<string | null>(null);
+  // Lessons are shown as a swipeable card deck by default; "list" is the original vertical timeline.
+  const [lessonView, setLessonView] = useState<"cards" | "list">("cards");
   // Keyed by subjectId (not a single flat number) — each subject gets its OWN 10 minutes, so
   // Music running out doesn't affect Art. Values come straight from the server's own count
   // (getLessonPlayback/reportPreviewProgress responses), never computed purely client-side.
@@ -384,7 +402,46 @@ export default function LearnScreen() {
             length IS your progress through the course, matching the web app's Learn page. The
             single "current" stop (first not-done, unlocked lesson) gets a yellow ring so it's
             obvious where to pick up. */}
-        {lessons.map((lesson, i) => {
+        {lessons.length > 0 && (
+          <View style={{ flexDirection: "row", alignSelf: "flex-start", backgroundColor: "rgba(0,0,0,0.06)", borderRadius: 999, padding: 3, marginBottom: 16 }}>
+            {(["cards", "list"] as const).map((mode) => (
+              <TouchableOpacity
+                key={mode}
+                onPress={() => { setLessonView(mode); setPlayingId(null); }}
+                style={{ paddingHorizontal: 16, paddingVertical: 6, borderRadius: 999, backgroundColor: lessonView === mode ? "white" : "transparent" }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: "700", color: lessonView === mode ? colors.ink : colors.muted }}>
+                  {mode === "cards" ? "Cards" : "Timeline"}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        {lessonView === "cards" && lessons.length > 0 && (
+          <LessonSwipeDeck
+            key={active.id}
+            lessons={lessons}
+            initialIndex={Math.max(0, lessons.findIndex((l) => !completed.has(l.id)))}
+            accent={accentFor(active.id).accent}
+            accentLight={accentFor(active.id).light}
+            icon={ICONS[active.id] ?? active.icon ?? "⭐"}
+            getState={(lesson, i) => {
+              const done = completed.has(lesson.id);
+              const prevDone = i === 0 || completed.has(lessons[i - 1].id);
+              const locked = !done && !prevDone;
+              const needsSubscription = !done && !locked && subscribed === false && previewRemainingBySubject[active.id] === 0;
+              return { done, locked, needsSubscription };
+            }}
+            onPlay={playLesson}
+            onMarkDone={markComplete}
+            onIndexChange={() => setPlayingId(null)}
+            playingId={playingId}
+            playbackLoading={playbackLoading}
+            playbackError={playbackError}
+            embedUrlFor={(id) => (playback[id]?.bunnyVideoId ? bunnyEmbedUrl(playback[id]!) : null)}
+          />
+        )}
+        {lessonView === "list" && lessons.map((lesson, i) => {
           const done = completed.has(lesson.id);
           const prevDone = i === 0 || completed.has(lessons[i - 1].id);
           const locked = !done && !prevDone;
