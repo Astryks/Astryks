@@ -1,15 +1,19 @@
 import { Tabs } from "expo-router";
-import { Text } from "react-native";
+import { Text, useWindowDimensions } from "react-native";
 import { colors } from "@/lib/styles";
 import { usePushNotifications } from "@/lib/usePushNotifications";
 
 export default function TabsLayout() {
   usePushNotifications();
+  // iPad: keep screens at a comfortable reading width, centred, instead of stretching edge to edge.
+  const { width } = useWindowDimensions();
+  const tablet = width >= 700;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
+        sceneStyle: tablet ? { width: "100%", maxWidth: 760, alignSelf: "center", backgroundColor: colors.paper } : { backgroundColor: colors.paper },
         tabBarActiveTintColor: "#E85D5D",
         tabBarInactiveTintColor: colors.muted,
       }}

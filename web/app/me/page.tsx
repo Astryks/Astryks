@@ -532,7 +532,7 @@ export default function MePage() {
           {posts.length === 0 ? (
             <p className="text-ink/50 text-sm text-center py-10">No posts yet.</p>
           ) : (
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
               {posts.map((p) => (
                 <Link
                   key={p.id}
@@ -633,7 +633,7 @@ export default function MePage() {
       ) : saved.length === 0 ? (
         <p className="text-ink/50 text-sm text-center py-10">Nothing saved yet.</p>
       ) : (
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
           {saved.map((p) => (
             <Link key={p.id} href={`/post/${p.id}`} className="aspect-square rounded-lg overflow-hidden bg-ink flex items-center justify-center">
               {p.type === "photo" ? (

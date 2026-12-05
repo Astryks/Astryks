@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 
 // Reserves room for SideNav's fixed 224px-wide left rail, and keeps the logged-in app's
@@ -11,6 +12,10 @@ import { useAuth } from "@/contexts/AuthContext";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const isApp = !loading && !!user;
+  const pathname = usePathname() ?? "";
+  // Browse-style screens (Learn deck, profiles, conversation list) use the extra room on tablets
+  // and desktops; reading-style screens (feed, a single post, a chat) keep a comfortable column.
+  const wide = /^\/(learn|me|user|messages$)/.test(pathname);
 
   if (!isApp) {
     return <main>{children}</main>;
@@ -18,7 +23,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <main className="md:pl-16 lg:pl-56">
-      <div className="max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto px-4 md:px-6 py-6 md:py-10">{children}</div>
+      <div className={`${wide ? "max-w-3xl lg:max-w-4xl xl:max-w-5xl" : "max-w-3xl"} mx-auto px-4 md:px-6 py-6 md:py-10`}>{children}</div>
     </main>
   );
 }

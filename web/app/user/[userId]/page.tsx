@@ -256,7 +256,7 @@ export default function UserProfilePage() {
             <p className="text-ink/50 text-sm font-medium">No shared posts</p>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-1.5">
             {posts.map((p) => (
               <button
                 key={p.id}

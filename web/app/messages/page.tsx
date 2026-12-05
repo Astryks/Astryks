@@ -196,7 +196,7 @@ export default function MessagesPage() {
           No conversations yet. Tap someone's name on a post to message them.
         </p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-3">
           {conversations.map((c) => {
             const otherIndex = (c.participants ?? []).findIndex((id: string) => id !== user.uid);
             const otherId = c.participants?.[otherIndex];
