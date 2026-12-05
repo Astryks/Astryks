@@ -396,7 +396,7 @@ function LearnPageContent() {
                       className="w-1 rounded-full transition-colors duration-500"
                       style={{
                         height: 22,
-                        background: completedIds.has(lessons[i - 1].id) ? "#EFC13B" : "rgba(23,19,15,0.12)",
+                        background: completedIds.has(lessons[i - 1].id) ? "#E0B83A" : "rgba(23,19,15,0.12)",
                       }}
                     />
                   </div>
@@ -409,9 +409,9 @@ function LearnPageContent() {
                   <div
                     className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 text-lg flex-shrink-0"
                     style={{
-                      background: done ? "#E85D5D" : isCurrent ? "#EFC13B" : "transparent",
-                      color: done || isCurrent ? "white" : locked ? "#B4B2A9" : "#E85D5D",
-                      border: done || isCurrent ? "none" : "2px solid #E85D5D",
+                      background: done ? "#C9A227" : isCurrent ? "#EFC13B" : "transparent",
+                      color: done || isCurrent ? "white" : locked ? "#B4B2A9" : "#C9A227",
+                      border: done || isCurrent ? "none" : "2px solid #E0C46A",
                       boxShadow: isCurrent ? "0 0 0 5px rgba(239,193,59,0.25)" : "none",
                       animation: isCurrent ? "astryks-pulse 2s ease-in-out infinite" : "none",
                     }}

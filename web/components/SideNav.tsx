@@ -23,10 +23,10 @@ export default function SideNav() {
   if (!user) return null;
 
   return (
-    <aside className="hidden md:flex flex-col fixed top-0 left-0 bottom-0 w-56 border-r border-line/10 bg-paper/95 backdrop-blur px-4 py-6 z-20">
-      <Link href="/home" className="flex items-center gap-2 mb-6 px-2">
+    <aside className="hidden md:flex flex-col fixed top-0 left-0 bottom-0 w-16 lg:w-56 border-r border-line/10 bg-paper/95 backdrop-blur px-2 lg:px-4 py-6 z-20">
+      <Link href="/home" className="flex items-center justify-center lg:justify-start gap-2 mb-6 lg:px-2">
         <IconMark className="w-7 h-7 rounded-md flex-shrink-0" />
-        <span className="font-display font-semibold text-lg">Astryks</span>
+        <span className="hidden lg:inline font-display font-semibold text-lg">Astryks</span>
       </Link>
 
       {/* Only ever rendered for the one admin account — see the note on lib/admin.ts. Sits at
@@ -35,13 +35,13 @@ export default function SideNav() {
         <Link
           href="/admin"
           className={
-            "flex items-center gap-3 px-3 py-2.5 mb-4 rounded-xl text-sm font-medium transition-colors border " +
+            "flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 mb-4 rounded-xl text-sm font-medium transition-colors border " +
             (pathname?.startsWith("/admin")
               ? "bg-brandLight text-brand border-brand/30"
               : "bg-highlight/10 text-ink border-highlight/40 hover:bg-highlight/20")
           }
         >
-          ⚙️ Admin
+          <span aria-hidden>⚙️</span><span className="hidden lg:inline">Admin</span>
         </Link>
       )}
 
@@ -52,13 +52,15 @@ export default function SideNav() {
             <Link
               key={href}
               href={href}
+              aria-label={label}
+              title={label}
               className={
-                "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors " +
+                "flex items-center justify-center lg:justify-start gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors " +
                 (active ? "bg-brandLight text-brand font-medium" : "text-ink/60 hover:bg-ink/5 hover:text-ink")
               }
             >
               <Icon className="w-5 h-5" />
-              {label}
+              <span className="hidden lg:inline">{label}</span>
             </Link>
           );
         })}

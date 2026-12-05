@@ -37,11 +37,11 @@ export const colors = {
   // Learn screen's lesson-timeline palette — pastel purple for watched/done, pastel green for
   // current/up-next, deliberately matching the Art (purple) / Music (green) subject accents
   // above so the whole screen reads as one consistent palette rather than unrelated colors.
-  learnWatched: "#9B87C4",
-  learnCurrent: "#6FA184",
-  learnCurrentText: "#3F7355",
-  learnLocked: "#E7F1EA",
-  learnLockedBorder: "#CFE4D6",
+  learnWatched: "#C9A227",
+  learnCurrent: "#E0B83A",
+  learnCurrentText: "#8A6D12",
+  learnLocked: "#FBF3D6",
+  learnLockedBorder: "#F0E2A8",
 };
 
 export const styles = StyleSheet.create({

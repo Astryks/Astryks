@@ -17,8 +17,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <main className="md:pl-56">
-      <div className="max-w-3xl mx-auto px-4 py-6 md:py-10">{children}</div>
+    <main className="md:pl-16 lg:pl-56">
+      <div className="max-w-3xl lg:max-w-4xl xl:max-w-5xl mx-auto px-4 md:px-6 py-6 md:py-10">{children}</div>
     </main>
   );
 }

@@ -4,7 +4,7 @@
     "slug": "astryks",
     "scheme": "astryks",
     "version": "1.1.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "platforms": [
@@ -18,7 +18,7 @@
       "backgroundColor": "#0B0B0C"
     },
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
       "bundleIdentifier": "com.astryks.app",
       "buildNumber": "22",
       "infoPlist": {

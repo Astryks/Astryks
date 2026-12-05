@@ -55,7 +55,7 @@ export default function UserMenu({ variant = "header" }: { variant?: "header" | 
     return (
       <div ref={rootRef} className="relative mt-auto">
         {open && (
-          <div className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-line/10 bg-white shadow-lg overflow-hidden">
+          <div className="absolute bottom-full left-0 w-52 lg:w-auto lg:right-0 mb-2 rounded-xl border border-line/10 bg-white shadow-lg overflow-hidden">
             <div className="px-3 py-2.5 border-b border-line/10">
               <p className="text-sm font-medium truncate">{label}</p>
               {user.email && <p className="text-xs text-ink/50 truncate">{user.email}</p>}
@@ -78,11 +78,11 @@ export default function UserMenu({ variant = "header" }: { variant?: "header" | 
         <button
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-ink/70 hover:bg-ink/5 hover:text-ink transition-colors text-left"
+          className="w-full flex items-center justify-center lg:justify-start gap-2.5 px-2 lg:px-3 py-2.5 rounded-xl text-sm text-ink/70 hover:bg-ink/5 hover:text-ink transition-colors text-left"
         >
           {avatar}
-          <span className="flex-1 truncate">{label}</span>
-          <span className={`text-ink/30 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+          <span className="hidden lg:block flex-1 truncate">{label}</span>
+          <span className={`hidden lg:inline text-ink/30 transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
         </button>
       </div>
     );

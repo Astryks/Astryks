@@ -21,8 +21,8 @@ type Props = {
 };
 
 const SCREEN_W = Dimensions.get("window").width;
-const CARD_W = Math.min(SCREEN_W - 32, 420);
-const CARD_H = 380;
+const CARD_W = Math.min(SCREEN_W - 32, 520);
+const CARD_H = 400;
 const FLY_OUT = SCREEN_W * 1.3;
 const SWIPE_DISTANCE = SCREEN_W * 0.22;
 const SWIPE_VELOCITY = 0.8;
@@ -121,6 +121,12 @@ export default function LessonSwipeDeck({
     const statusLabel = st.done ? "✓ Completed" : st.locked ? "🔒 Locked" : st.needsSubscription ? "Subscribe to unlock" : "▶ Up next";
     return (
       <>
+        <Text
+          pointerEvents="none"
+          style={{ position: "absolute", right: 6, top: -18, fontSize: 170, fontWeight: "900", color: accent, opacity: 0.08 }}
+        >
+          {i + 1}
+        </Text>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
           <Text style={{ fontSize: 12, fontWeight: "800", letterSpacing: 1.2, color: colors.ink, opacity: 0.55 }}>
             LESSON {i + 1} OF {n}
@@ -131,10 +137,23 @@ export default function LessonSwipeDeck({
         </View>
 
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ fontSize: 64 }}>{st.done ? "✅" : icon}</Text>
+          <View
+            style={{
+              width: 116,
+              height: 116,
+              borderRadius: 58,
+              backgroundColor: "rgba(255,255,255,0.78)",
+              alignItems: "center",
+              justifyContent: "center",
+              borderWidth: 8,
+              borderColor: accent + "26",
+            }}
+          >
+            <Text style={{ fontSize: 58 }}>{st.done ? "✅" : icon}</Text>
+          </View>
         </View>
 
-        <Text numberOfLines={3} style={{ fontSize: 22, fontWeight: "800", color: colors.ink }}>
+        <Text numberOfLines={3} style={{ fontSize: 25, fontWeight: "800", color: colors.ink, lineHeight: 30 }}>
           {l.pinned ? "📌 " : ""}
           {l.title}
         </Text>
@@ -146,7 +165,7 @@ export default function LessonSwipeDeck({
               onPress={() => !st.locked && !playing && onPlay(l.id)}
               disabled={st.locked}
               accessibilityLabel={playing ? "Now playing" : "Play lesson"}
-              style={{ flex: 1, backgroundColor: st.locked ? "rgba(0,0,0,0.12)" : colors.ink, borderRadius: 14, paddingVertical: 13, alignItems: "center" }}
+              style={{ flex: 1, backgroundColor: st.locked ? "rgba(0,0,0,0.12)" : colors.ink, borderRadius: 14, paddingVertical: 15, alignItems: "center", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } }}
             >
               <Text style={{ color: st.locked ? colors.muted : "white", fontWeight: "700", fontSize: 16 }}>
                 {st.locked ? "Finish the previous lesson first" : playing ? "Now playing ↑" : st.done ? "Watch again" : "Play lesson"}
@@ -167,16 +186,17 @@ export default function LessonSwipeDeck({
     position: "absolute" as const,
     width: CARD_W,
     height: CARD_H,
-    borderRadius: 24,
-    padding: 18,
+    borderRadius: 28,
+    padding: 22,
+    overflow: "hidden" as const,
     backgroundColor: accentLight,
-    borderWidth: 2,
-    borderColor: accent,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.7)",
+    shadowColor: accent,
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.28,
+    shadowRadius: 22,
+    elevation: 8,
   };
 
   const peek1 = n > 1 ? (index + 1) % n : null;
@@ -217,7 +237,10 @@ export default function LessonSwipeDeck({
         </Animated.View>
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 6, paddingHorizontal: 8 }}>
+      <View style={{ width: CARD_W, alignSelf: "center", height: 6, borderRadius: 3, backgroundColor: "rgba(0,0,0,0.08)", marginTop: 8, overflow: "hidden" }}>
+        <View style={{ width: `${((index + 1) / n) * 100}%`, height: 6, borderRadius: 3, backgroundColor: accent }} />
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8, paddingHorizontal: 8 }}>
         <TouchableOpacity onPress={() => n > 1 && goTo((i) => (i - 1 + nRef.current) % nRef.current)} accessibilityLabel="Previous lesson" style={{ padding: 8 }}>
           <Text style={{ fontSize: 15, fontWeight: "700", color: n > 1 ? colors.ink : colors.muted }}>‹ Back</Text>
         </TouchableOpacity>
