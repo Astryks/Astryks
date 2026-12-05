@@ -4,16 +4,22 @@ import { colors } from "@/lib/styles";
 import { usePrivacyLock } from "@/contexts/PrivacyLockContext";
 import PinPad from "@/components/PinPad";
 import PrivacyLockResetFlow from "@/components/PrivacyLockResetFlow";
+import { LearningModeScreen, PasswordLockScreen } from "@/components/LockModeScreens";
 
 // Shown in place of a tab's real content while Privacy Lock is active for this foreground
 // session — see PrivacyLockContext. "Forgot PIN?" hands off to PrivacyLockResetFlow (a one-time
 // code emailed to the account's own registered address), the same recovery path also reachable
 // from the Me tab's disable flow.
 export default function PrivacyLockScreen({ label }: { label: string }) {
-  const { unlock } = usePrivacyLock();
+  const { unlock, modeLock } = usePrivacyLock();
   const [error, setError] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [resetFlowOpen, setResetFlowOpen] = useState(false);
+
+  // A Learning Mode (24-hour) or password lock started from the Home screen takes precedence over
+  // the PIN screen — see lib/lockModes.ts. Once it ends, the PIN screen (if enabled) shows next.
+  if (modeLock === "learning") return <LearningModeScreen label={label} />;
+  if (modeLock === "password") return <PasswordLockScreen label={label} />;
 
   async function handleComplete(pin: string) {
     const ok = await unlock(pin);

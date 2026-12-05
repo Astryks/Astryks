@@ -12,6 +12,7 @@ import { usePrivacyLock } from "@/contexts/PrivacyLockContext";
 import PrivacyLockScreen from "@/components/PrivacyLockScreen";
 import PostCard from "@/components/PostCard";
 import SubscriptionBanner from "@/components/SubscriptionBanner";
+import LockModeButtons from "@/components/LockModeButtons";
 import TrailersSection from "@/components/TrailersSection";
 import { FeedSkeleton } from "@/components/Skeleton";
 import BrandMark from "@/components/BrandMark";
@@ -395,6 +396,8 @@ export default function HomeScreen() {
   const listHeader = (
     <>
       <SubscriptionBanner />
+
+      <LockModeButtons />
 
       <View style={{ marginTop: 12 }}>
         <TrailersSection />

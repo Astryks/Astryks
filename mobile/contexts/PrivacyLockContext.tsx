@@ -4,6 +4,21 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { isPrivacyLockEnabled, verifyPrivacyLockPin, setPrivacyLockPin, clearPrivacyLockPin } from "@/lib/privacyLock";
+import {
+  getLearningUntil,
+  startLearningMode as storeStartLearningMode,
+  clearLearningMode,
+  learningRemainingMs,
+  syncServerTime,
+  isPasswordLockActive,
+  startPasswordLock as storeStartPasswordLock,
+  verifyLockPassword,
+  clearPasswordLock,
+} from "@/lib/lockModes";
+
+// "learning" = the 24-hour Learning Mode scrolling lock (ends by itself, no early unlock);
+// "password" = stays locked until the password chosen when it was started is entered.
+export type ModeLock = "learning" | "password" | null;
 
 const requestPrivacyLockResetFn = httpsCallable(functions, "requestPrivacyLockReset");
 const verifyPrivacyLockResetFn = httpsCallable(functions, "verifyPrivacyLockReset");
@@ -28,6 +43,17 @@ type PrivacyLockContextValue = {
   // new PIN and calls `setup` as normal to replace whatever was set before.
   requestReset: () => Promise<{ ok: boolean; email?: string; error?: string }>;
   verifyReset: (code: string) => Promise<boolean>;
+  // Learning Mode / password lock (see lib/lockModes.ts). `locked` above is also true while either
+  // is active, so every screen that already shows <PrivacyLockScreen /> locks without changes;
+  // PrivacyLockScreen uses `modeLock` to pick which lock screen to show.
+  modeLock: ModeLock;
+  learningRemainingMs: number;
+  startLearningMode: () => Promise<void>;
+  startPasswordLock: (password: string) => Promise<void>;
+  unlockPasswordLock: (password: string) => Promise<boolean>;
+  // Email-code recovery for a forgotten lock password: verifies the code (same one-time code flow
+  // as "Forgot PIN") and, if valid, lifts the password lock.
+  resetPasswordLock: (code: string) => Promise<boolean>;
 };
 
 const PrivacyLockContext = createContext<PrivacyLockContextValue | null>(null);
@@ -39,6 +65,60 @@ export function PrivacyLockProvider({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const appState = useRef(AppState.currentState);
+
+  // Learning Mode / password lock state. Device-wide (not tied to uid), so loaded once here and
+  // re-checked every time the app returns to the foreground.
+  const [learningUntil, setLearningUntil] = useState<number | null>(null);
+  const [passwordLockActive, setPasswordLockActive] = useState(false);
+  const [modeLoading, setModeLoading] = useState(true);
+  const [, setTick] = useState(0);
+
+  // The stored state is shown immediately (so Home never waits on the network), then the clock is
+  // checked against our server. `clockCheckedRef` stops an expired-looking lock being cleared for
+  // good before that check has run — otherwise a phone clock set forward could end a 24-hour lock
+  // in the first second after launch.
+  const clockCheckedRef = useRef(false);
+
+  async function refreshModes() {
+    const [until, pwActive] = await Promise.all([getLearningUntil(), isPasswordLockActive()]);
+    setLearningUntil(until);
+    setPasswordLockActive(pwActive);
+    setModeLoading(false);
+    await syncServerTime();
+    clockCheckedRef.current = true;
+    if (until && learningRemainingMs(until) <= 0) {
+      await clearLearningMode();
+      setLearningUntil(null);
+    } else {
+      setTick((t) => t + 1);
+    }
+  }
+
+  useEffect(() => {
+    refreshModes();
+    const sub = AppState.addEventListener("change", (next: AppStateStatus) => {
+      if (next === "active") refreshModes();
+    });
+    return () => sub.remove();
+  }, []);
+
+  // While Learning Mode is running, tick once a second (drives the countdown) and lift the lock
+  // the moment it expires.
+  useEffect(() => {
+    if (!learningUntil) return;
+    const id = setInterval(() => {
+      if (learningRemainingMs(learningUntil) <= 0 && clockCheckedRef.current) {
+        clearLearningMode();
+        setLearningUntil(null);
+      } else {
+        setTick((t) => t + 1);
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [learningUntil]);
+
+  const remainingMs = learningRemainingMs(learningUntil);
+  const modeLock: ModeLock = remainingMs > 0 ? "learning" : passwordLockActive ? "password" : null;
 
   // Re-runs whenever the signed-in account changes (including sign-out → sign-in as someone
   // else on the same device) — the PIN is stored per-uid (see lib/privacyLock.ts), so switching
@@ -115,8 +195,52 @@ export function PrivacyLockProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function startLearningMode(): Promise<void> {
+    setLearningUntil(await storeStartLearningMode());
+  }
+
+  async function startPasswordLock(password: string): Promise<void> {
+    await storeStartPasswordLock(password);
+    setPasswordLockActive(true);
+  }
+
+  async function unlockPasswordLock(password: string): Promise<boolean> {
+    const correct = await verifyLockPassword(password);
+    if (correct) {
+      await clearPasswordLock();
+      setPasswordLockActive(false);
+    }
+    return correct;
+  }
+
+  async function resetPasswordLock(code: string): Promise<boolean> {
+    const valid = await verifyReset(code);
+    if (valid) {
+      await clearPasswordLock();
+      setPasswordLockActive(false);
+    }
+    return valid;
+  }
+
   return (
-    <PrivacyLockContext.Provider value={{ enabled, locked, loading, unlock, setup, disable, requestReset, verifyReset }}>
+    <PrivacyLockContext.Provider
+      value={{
+        enabled,
+        locked: locked || modeLock !== null,
+        loading: loading || modeLoading,
+        unlock,
+        setup,
+        disable,
+        requestReset,
+        verifyReset,
+        modeLock,
+        learningRemainingMs: remainingMs,
+        startLearningMode,
+        startPasswordLock,
+        unlockPasswordLock,
+        resetPasswordLock,
+      }}
+    >
       {children}
     </PrivacyLockContext.Provider>
   );
