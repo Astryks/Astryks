@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
@@ -124,7 +125,8 @@ export default function HomePage() {
       );
 
   return (
-    <div className="pb-16">
+    <div className="pb-16 xl:grid xl:grid-cols-[minmax(0,40rem)_16rem] xl:gap-8 xl:justify-center">
+      <div className="min-w-0 w-full max-w-2xl mx-auto xl:mx-0">
       <PageBackground color="#F7F1E5" />
       <div className="flex gap-2 mb-4">
         <button
@@ -202,6 +204,25 @@ export default function HomePage() {
       )}
         </>
       )}
+      </div>
+      {/* Desktop-only side rail: quick links that fill the space beside the feed on wide screens. */}
+      <aside className="hidden xl:block">
+        <div className="sticky top-8 space-y-3">
+          <Link href="/learn" className="block rounded-2xl p-4 border border-ink/10 bg-white hover:shadow-md transition-shadow">
+            <p className="text-2xl mb-1">🎓</p>
+            <p className="font-display font-semibold">Keep learning</p>
+            <p className="text-xs text-ink/60 mt-0.5">Swipe through every subject and pick up where you left off.</p>
+          </Link>
+          <button
+            onClick={() => setView("hallOfFame")}
+            className="w-full text-left rounded-2xl p-4 border border-ink/10 bg-white hover:shadow-md transition-shadow"
+          >
+            <p className="text-2xl mb-1">🏛️</p>
+            <p className="font-display font-semibold">Hall of Fame</p>
+            <p className="text-xs text-ink/60 mt-0.5">See what the community has made.</p>
+          </button>
+        </div>
+      </aside>
     </div>
   );
 }

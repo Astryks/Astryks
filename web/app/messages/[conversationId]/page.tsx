@@ -144,7 +144,7 @@ export default function ChatThreadPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="flex items-end gap-2 fixed bottom-16 left-0 right-0 max-w-3xl mx-auto px-4 py-3 bg-paper/95 backdrop-blur border-t border-line/10"
+        className="flex items-end gap-2 fixed bottom-16 md:bottom-0 left-0 right-0 md:left-16 lg:left-56 max-w-3xl mx-auto px-4 py-3 bg-paper/95 backdrop-blur border-t border-line/10"
       >
         <textarea
           rows={1}

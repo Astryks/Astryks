@@ -15,7 +15,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   // Browse-style screens (Learn deck, profiles, conversation list) use the extra room on tablets
   // and desktops; reading-style screens (feed, a single post, a chat) keep a comfortable column.
-  const wide = /^\/(learn|me|user|messages$)/.test(pathname);
+  const wide = /^\/(learn|me|user|post|home|messages$)/.test(pathname);
 
   if (!isApp) {
     return <main>{children}</main>;

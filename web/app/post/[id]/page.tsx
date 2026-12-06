@@ -99,7 +99,8 @@ export default function PostPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto pb-16">
+    <div className="max-w-2xl lg:max-w-4xl mx-auto pb-16 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-8 lg:items-start">
+      <div className="min-w-0">
       {post.type === "video" && post.bunnyVideoId && (
         <iframe
           src={`https://iframe.mediadelivery.net/embed/${post.bunnyLibraryId}/${post.bunnyVideoId}`}
@@ -147,7 +148,10 @@ export default function PostPage() {
         </div>
       )}
 
-      <div className="mt-4">
+      </div>
+
+      <div className="min-w-0 lg:sticky lg:top-8">
+      <div className="mt-4 lg:mt-0">
         <div className="flex items-center gap-2 mb-2 text-sm text-ink/50">
           <span>{post.ownerName ?? "Member"}</span>
           <span>·</span>
@@ -168,6 +172,7 @@ export default function PostPage() {
       </div>
 
       <Comments postId={post.id} initialComments={comments} />
+      </div>
     </div>
   );
 }
