@@ -58,13 +58,18 @@ export default function LessonPlayer({ lessons, currentId, embedUrl, loading, er
   const frameRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<any>(null);
   const nowRef = useRef(0);
+  const playingRef = useRef(false);
   const endedCbRef = useRef(onLessonEnded);
   endedCbRef.current = onLessonEnded;
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
+  playingRef.current = playing;
   const [time, setTime] = useState({ seconds: 0, duration: 0 });
   const [ended, setEnded] = useState(false);
   const [canFullscreen, setCanFullscreen] = useState(false);
+  // Theatre: the viewer takes over the whole window (video big, lesson timeline on the right).
+  const [theatre, setTheatre] = useState(false);
+  const [showList, setShowList] = useState(true);
 
   const index = lessons.findIndex((l) => l.id === currentId);
   const lesson = lessons[index];
@@ -117,6 +122,32 @@ export default function LessonPlayer({ lessons, currentId, embedUrl, loading, er
     };
   }, [embedUrl, currentId]);
 
+  useEffect(() => {
+    document.body.style.overflow = theatre ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [theatre]);
+
+  // Keyboard: Esc leaves theatre, T theatre, F full screen, space play/pause, arrows seek 10s.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (e.key === "Escape") setTheatre(false);
+      else if (e.key === "t" || e.key === "T") setTheatre((v) => !v);
+      else if (e.key === "f" || e.key === "F") frameRef.current?.requestFullscreen?.().catch(() => {});
+      else if (e.key === " " && playerRef.current) {
+        e.preventDefault();
+        if (playingRef.current) playerRef.current.pause();
+        else playerRef.current.play();
+      } else if (e.key === "ArrowRight" && playerRef.current) playerRef.current.setCurrentTime(nowRef.current + 10);
+      else if (e.key === "ArrowLeft" && playerRef.current) playerRef.current.setCurrentTime(Math.max(0, nowRef.current - 10));
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (!lesson) return null;
 
   function seekBy(delta: number) {
@@ -137,11 +168,15 @@ export default function LessonPlayer({ lessons, currentId, embedUrl, loading, er
     <div
       id="lesson-player"
       ref={rootRef}
-      className="mb-8 scroll-mt-4 lg:relative lg:left-1/2 lg:-translate-x-1/2 lg:w-[min(72rem,calc(100vw-16rem))]"
+      className={
+        theatre
+          ? "fixed inset-0 z-50 overflow-y-auto bg-paper p-3 lg:p-6"
+          : "mb-8 scroll-mt-4 lg:relative lg:left-1/2 lg:-translate-x-1/2 lg:w-[min(72rem,calc(100vw-16rem))]"
+      }
     >
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] items-start">
+      <div className={`grid gap-4 items-start ${theatre ? (showList ? "lg:grid-cols-[minmax(0,1fr)_24rem]" : "") : "lg:grid-cols-[minmax(0,1fr)_22rem]"}`}>
         <div>
-          <div className="relative rounded-2xl overflow-hidden bg-black aspect-video">
+          <div className="relative rounded-2xl overflow-hidden bg-black aspect-video mx-auto" style={theatre ? { maxHeight: "calc(100vh - 11rem)", width: "min(100%, calc((100vh - 11rem) * 16 / 9))" } : undefined}>
             {embedUrl ? (
               <iframe
                 key={currentId}
@@ -172,12 +207,19 @@ export default function LessonPlayer({ lessons, currentId, embedUrl, loading, er
                 </p>
               )}
             </div>
-            <button onClick={onClose} className="text-sm text-ink/50 hover:text-ink flex-shrink-0" aria-label="Close player">
-              ✕ Close
-            </button>
+            <div className="flex items-center gap-3 flex-shrink-0">
+              {theatre && (
+                <button onClick={() => setShowList((v) => !v)} className="hidden lg:inline text-sm text-ink/60 hover:text-ink">
+                  {showList ? "Hide lessons ▸" : "◂ Show lessons"}
+                </button>
+              )}
+              <button onClick={() => { setTheatre(false); onClose(); }} className="text-sm text-ink/50 hover:text-ink" aria-label="Close player">
+                ✕ Close
+              </button>
+            </div>
           </div>
 
-          <div className={`grid gap-2 mt-3 ${canFullscreen ? "grid-cols-5" : "grid-cols-4"}`}>
+          <div className={`grid gap-2 mt-3 mx-auto ${canFullscreen ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-3 sm:grid-cols-5"}`} style={theatre ? { maxWidth: "min(100%, 60rem)" } : undefined}>
             <button className={btn} onClick={() => seekBy(-10)} disabled={!ready} aria-label="Rewind 10 seconds">
               ⏪ 10s
             </button>
@@ -190,8 +232,11 @@ export default function LessonPlayer({ lessons, currentId, embedUrl, loading, er
             <button className={btn} onClick={() => next && onSelect(next.id)} disabled={!canPlayNext} aria-label="Next lesson">
               Next ⏭
             </button>
+            <button className={btn} onClick={() => setTheatre((v) => !v)} aria-label={theatre ? "Exit theatre mode" : "Theatre mode"} title="Theatre mode (T)">
+              {theatre ? "⤡ Exit" : "▭ Theatre"}
+            </button>
             {canFullscreen && (
-              <button className={btn} onClick={fullscreen} disabled={!embedUrl} aria-label="Full screen">
+              <button className={btn} onClick={fullscreen} disabled={!embedUrl} aria-label="Full screen" title="Video full screen (F) — Esc to exit">
                 ⛶ Full
               </button>
             )}
@@ -215,9 +260,9 @@ export default function LessonPlayer({ lessons, currentId, embedUrl, loading, er
           )}
         </div>
 
-        <aside className="rounded-2xl border border-ink/10 bg-white/70 overflow-hidden lg:sticky lg:top-6 flex flex-col lg:max-h-[calc(100vh-6rem)]">
+        <aside className={`rounded-2xl border border-ink/10 bg-white/70 overflow-hidden lg:sticky lg:top-0 flex flex-col lg:max-h-[calc(100vh-3rem)] ${theatre && !showList ? "hidden" : ""}`}>
           <div className="px-4 py-3 border-b border-ink/10 text-[11px] font-semibold uppercase tracking-wider text-ink/50">
-            Playlist · {lessons.length} lesson{lessons.length === 1 ? "" : "s"}
+            Timeline · {lessons.length} lesson{lessons.length === 1 ? "" : "s"}
           </div>
           <ol className="overflow-y-auto max-h-80 lg:max-h-none">
             {lessons.map((l, i) => {
