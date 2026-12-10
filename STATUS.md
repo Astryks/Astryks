@@ -1,10 +1,33 @@
 # Astryks — Status
 
-_Last updated: 2026-09-28._
+_Last updated: 2026-12-11._
 
 **Live:** [astryks.com](https://astryks.com) — Firebase App Hosting `apphosting:astryks-web`, project `astryks-5f31c`
 **Repo:** [Astryks/Astryks](https://github.com/Astryks/Astryks) · default branch `main`
 
+
+## 2026-12-06 → 12-11: billing outage fixed; subject deck; layouts; security pass
+
+**Outage and billing.** On 2026-12-06 the backend went down (functions returned 500, astryks.com 404) because the Google Cloud free trial ended and both billing accounts were closed. Fixed: new billing account "Astryks" (AUD), project `astryks-5f31c` upgraded to Blaze, site and functions back. A **$30/month alert-only budget** emails billing admins at 50/90/100/150%. A hard spend cap was deliberately not used because it pauses services. Keep the card valid so billing is never disabled again.
+
+**Learn (web + iOS).**
+- Learn opens on a Tinder-style **subject swipe deck** (one card per subject, image + name + tagline, loops). Tapping a card: subscribers go straight to the masterclasses; non-subscribers see a **detail page** (trailer, description, Weekly/Annual plans, plus a "try 10 free minutes" link). On iOS, buying there goes into the lessons via the existing Apple purchase flow.
+- Lesson **swipe cards** redesigned (subject photo instead of emoji, progress bar, swipe stamps); **timeline is gold** for every subject; now-playing player with playlist (from earlier).
+- Subject docs (`subjects/<id>`) now also read: `description`, `trailerUrl` (mp4 or HLS; web also takes a Bunny embed URL), `posterUrl`. Card image comes from `thumbnailUrl`, else `/subjects/<id>.jpg` on web, else the Music/Art photos bundled in the app, else a gradient + emoji.
+
+**Layouts.** Web: sidebar is an icon rail on tablets and full on desktop; the shell is wider only on browse screens (Learn, Me, profiles, post, Home, conversation list) and keeps a reading column elsewhere; profile grids gain columns; conversation list is two columns on desktop; post page is two columns (media | details + comments) on desktop; Home has a side rail on wide screens; fixed the desktop message composer being centred on the window instead of the content. iOS: **iPad enabled** (`supportsTablet`, all orientations) with screens in a centred column. Layouts have been type-checked and built but **not yet looked at signed in on tablet/desktop or on a real iPhone/iPad**.
+
+**Security.** Functions redeployed with the lesson-playback caps (80 opens/24h per account, 150/24h per network for free previews), email log masking and content filters. Live checks without signing in: private collections return 403, `getLessonPlayback` requires login, Storage can't be listed, CSP/HSTS/frame headers present, no secrets in tracked files. Web and functions dependencies patched with non-breaking updates (critical advisories: 0). Mobile still has 48 advisories (3 critical) that need an Expo SDK upgrade; an automatic fix was tried and reverted because it broke the iOS bundle.
+
+**iOS 1.2.0.** Builds 23 and 24 (version 1.2.0: iPad, new black-on-cream icon, subject deck, photo cards) finished on EAS. **Not submitted to App Review** (1.1.0, build 22, was submitted 2026-10-28; its current review status was not re-checked).
+
+### Pending (outside git)
+
+- Send subject images and trailer videos (`thumbnailUrl` / `/subjects/<id>.jpg`, `trailerUrl`).
+- Create Firestore `subjects` docs `share-market`, `open-source-coding`, `ecommerce-launch` (suggest `hidden: true` until lessons exist).
+- Apply Bunny dashboard settings when uploading: token authentication, allowed domains astryks.com/www.astryks.com, block direct file access, MP4 fallback off.
+- Install build 24 on a device and review the iOS/iPad screens; review signed-in tablet/desktop layouts. Then decide when to submit 1.2.0.
+- Not built yet: two-pane Messages, quizzes, native Piano/Guitar, Expo SDK upgrade for mobile dependency advisories, App Check enforcement on `getLessonPlayback`.
 
 ## 2026-10-28: iOS 1.0 released; subjects now come from Firestore
 
@@ -51,8 +74,8 @@ hub pages render correctly, no remaining "kids"/"family" references anywhere in 
 
 - Anyone can learn art & music; community posting; subscription learning/social app (`web/` + `mobile/`).
 - Users must be 18+, or under 18 accompanied by a parent/guardian who is 18+.
-- No claims that investing, share-market, finance, or game-dev lessons exist — they don't.
+- No claims that investing/share-market, open-source coding, e-commerce, piano or guitar lessons exist until they are uploaded — they are planned subjects only (keep new subjects `hidden: true` until then).
 
 ## Pending (outside git)
 
-- None. Firebase redeploy triggers on push to `main`.
+See the 2026-12-11 section above. Web redeploy triggers on push to `main`; functions need `firebase deploy --only functions --project astryks-5f31c`.
