@@ -86,7 +86,7 @@ export default function HomeClient() {
       {/* Hero */}
       <div className="px-4 py-14 md:py-24 text-center">
         <div className="max-w-2xl lg:max-w-3xl mx-auto">
-          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight mb-5 leading-[1.15]">
+          <h1 className="font-display text-[26px] min-[430px]:text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight mb-5 leading-[1.15]">
             Learn real life skills
             <br />
             {/* A regular breakable space here let "from" get orphaned onto its own line, with
