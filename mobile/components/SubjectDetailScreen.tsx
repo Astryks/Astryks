@@ -12,6 +12,7 @@ type Props = {
   description?: string;
   trailerUrl?: string; // mp4 or HLS (.m3u8)
   image?: any;
+  images?: string[]; // 3-4 gallery photos
   icon: string;
   accent: string;
   accentLight: string;
@@ -56,6 +57,14 @@ export default function SubjectDetailScreen(p: Props) {
           {!!p.description && <Text style={{ fontSize: 15, color: colors.ink, opacity: 0.75, marginTop: 12, lineHeight: 22 }}>{p.description}</Text>}
         </View>
       </View>
+
+      {!!p.images && p.images.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={252} decelerationRate="fast" style={{ marginHorizontal: -16, marginBottom: 22 }} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+          {p.images.slice(0, 6).map((u, i) => (
+            <Image key={i} source={{ uri: u }} style={{ width: 240, height: 300, borderRadius: 18 }} resizeMode="cover" />
+          ))}
+        </ScrollView>
+      )}
 
       <Text style={{ fontSize: 22, fontWeight: "800", color: colors.ink, marginBottom: 6 }}>Sign up to unlock {p.name}</Text>
       <Text style={{ fontSize: 15, color: colors.muted, marginBottom: 14 }}>Every masterclass in every subject. Weekly or annual, cancel any time.</Text>

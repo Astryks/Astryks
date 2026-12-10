@@ -356,6 +356,7 @@ export default function LearnScreen() {
         tagline={detail.tagline}
         description={detail.description}
         trailerUrl={detail.trailerUrl}
+        images={Array.isArray(detail.images) ? detail.images : undefined}
         image={THUMBNAILS[detail.id] ?? (detail.thumbnailUrl ? { uri: detail.thumbnailUrl } : undefined)}
         icon={ICONS[detail.id] ?? detail.icon ?? "⭐"}
         accent={ac.accent}
@@ -674,8 +675,32 @@ export default function LearnScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.paper }}
-      contentContainerStyle={{ paddingTop: 56, paddingHorizontal: 16, paddingBottom: 32 }}
+      contentContainerStyle={{ paddingTop: q ? 56 : 0, paddingBottom: 32 }}
     >
+      {!q && (
+        <SubjectSwipeDeck
+          subjects={subjectCards(subjects).map((card: any): DeckSubject => {
+            const subject = subjects.find((x) => x.id === card.id);
+            const ac = accentFor(card.id);
+            return {
+              id: card.id,
+              name: card.name,
+              tagline: card.comingSoon || !subject ? "Coming soon" : card.tagline,
+              image: THUMBNAILS[card.id] ?? (subject?.thumbnailUrl ? { uri: subject.thumbnailUrl } : undefined),
+              icon: ICONS[card.id] ?? subject?.icon ?? "⭐",
+              accent: ac.accent,
+              accentLight: ac.light,
+              comingSoon: !!card.comingSoon || !subject,
+              tier: subjectTier[card.id] ?? null,
+            };
+          })}
+          onOpen={(id) => {
+            const subject = subjects.find((x) => x.id === id);
+            if (subject) selectSubject(subject);
+          }}
+        />
+      )}
+      <View style={{ paddingHorizontal: 16, paddingTop: q ? 0 : 18 }}>
       {pinnedLessons.length > 0 && !q && (
         <View style={{ marginBottom: 18 }}>
           <Text style={{ fontSize: 15, fontWeight: "600", marginBottom: 8 }}>📌 Pinned lessons</Text>
@@ -721,29 +746,8 @@ export default function LearnScreen() {
             ))}
           </ScrollView>
         )
-      ) : (
-        <SubjectSwipeDeck
-          subjects={subjectCards(subjects).map((card: any): DeckSubject => {
-            const subject = subjects.find((x) => x.id === card.id);
-            const ac = accentFor(card.id);
-            return {
-              id: card.id,
-              name: card.name,
-              tagline: card.comingSoon || !subject ? "Coming soon" : card.tagline,
-              image: THUMBNAILS[card.id] ?? (subject?.thumbnailUrl ? { uri: subject.thumbnailUrl } : undefined),
-              icon: ICONS[card.id] ?? subject?.icon ?? "⭐",
-              accent: ac.accent,
-              accentLight: ac.light,
-              comingSoon: !!card.comingSoon || !subject,
-              tier: subjectTier[card.id] ?? null,
-            };
-          })}
-          onOpen={(id) => {
-            const subject = subjects.find((x) => x.id === id);
-            if (subject) selectSubject(subject);
-          }}
-        />
-      )}
+      ) : null}
+      </View>
     </ScrollView>
   );
 }

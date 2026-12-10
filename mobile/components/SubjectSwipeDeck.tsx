@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { View, Text, Image, Animated, PanResponder, Dimensions, TouchableOpacity } from "react-native";
+import { useRef, useState } from "react";
+import { View, Text, Image, Animated, FlatList, Pressable, TouchableOpacity, useWindowDimensions } from "react-native";
 import { colors } from "@/lib/styles";
 
 export type DeckSubject = {
@@ -16,166 +16,138 @@ export type DeckSubject = {
 
 type Props = { subjects: DeckSubject[]; onOpen: (id: string) => void };
 
-const SCREEN_W = Dimensions.get("window").width;
-const CARD_W = Math.min(SCREEN_W - 40, 460);
-const CARD_H = Math.min(Math.round(CARD_W * 1.28), 560);
-const FLY_OUT = SCREEN_W * 1.3;
-const SWIPE_DISTANCE = SCREEN_W * 0.2;
-const SWIPE_VELOCITY = 0.8;
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList<DeckSubject>);
 
-// Tinder-style carousel: each card is a subject. Swipe either way to move to the next subject
-// (the deck loops); tap a card to open it.
+function Backdrop({ s }: { s: DeckSubject }) {
+  return s.image ? (
+    <Image source={s.image} style={{ position: "absolute", width: "100%", height: "100%" }} resizeMode="cover" />
+  ) : (
+    <View style={{ position: "absolute", width: "100%", height: "100%", backgroundColor: s.accent, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ position: "absolute", top: 0, width: "100%", height: "55%", backgroundColor: s.accentLight, opacity: 0.55 }} />
+      <Text style={{ fontSize: 110 }}>{s.icon}</Text>
+    </View>
+  );
+}
+
+// Subject picker, tuned per device:
+//  - iPhone: full-screen, one subject per page, Stories-style (segmented progress at the top, tap the
+//    left/right edge to go back/forward, tap the middle or the button to open, parallax photo, wraps
+//    around at the ends).
+//  - iPad: a rail of tall poster cards, two on screen at a time with the next one peeking in.
 export default function SubjectSwipeDeck({ subjects, onOpen }: Props) {
+  const { height } = useWindowDimensions();
+  const [w, setW] = useState(0);
+  const [page, setPage] = useState(0);
+  const scrollX = useRef(new Animated.Value(0)).current;
+  const list = useRef<FlatList<DeckSubject>>(null);
   const n = subjects.length;
-  const [index, setIndex] = useState(0);
-  const pos = useRef(new Animated.ValueXY()).current;
-  const nRef = useRef(n);
-  const subjectsRef = useRef(subjects);
-  const onOpenRef = useRef(onOpen);
-  const indexRef = useRef(0);
-  useEffect(() => {
-    nRef.current = n;
-    subjectsRef.current = subjects;
-    onOpenRef.current = onOpen;
-    indexRef.current = index;
-  });
-  useEffect(() => {
-    if (index >= n && n > 0) setIndex(0);
-  }, [n, index]);
-
-  function springBack() {
-    Animated.spring(pos, { toValue: { x: 0, y: 0 }, friction: 6, useNativeDriver: false }).start();
-  }
-  function goTo(updater: (i: number) => number) {
-    pos.setValue({ x: 0, y: 0 });
-    setIndex((i) => updater(i));
-  }
-  function flyOut(direction: 1 | -1) {
-    if (nRef.current <= 1) return springBack();
-    Animated.timing(pos, { toValue: { x: direction * FLY_OUT, y: 0 }, duration: 230, useNativeDriver: false }).start(() =>
-      goTo((i) => (i + 1) % nRef.current)
-    );
-  }
-  const flyOutRef = useRef(flyOut);
-  flyOutRef.current = flyOut;
-  const springRef = useRef(springBack);
-  springRef.current = springBack;
-
-  const pan = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
-      onPanResponderMove: (_, g) => pos.setValue({ x: g.dx, y: g.dy * 0.15 }),
-      onPanResponderRelease: (_, g) => {
-        if (Math.abs(g.dx) > SWIPE_DISTANCE || Math.abs(g.vx) > SWIPE_VELOCITY) flyOutRef.current(g.dx >= 0 ? 1 : -1);
-        else springRef.current();
-      },
-      onPanResponderTerminate: () => springRef.current(),
-    })
-  ).current;
+  const tablet = w >= 600;
 
   if (n === 0) return null;
 
-  const rotate = pos.x.interpolate({ inputRange: [-SCREEN_W, 0, SCREEN_W], outputRange: ["-12deg", "0deg", "12deg"] });
-  const nextScale = pos.x.interpolate({ inputRange: [-SCREEN_W, 0, SCREEN_W], outputRange: [1, 0.94, 1] });
-  const s = subjects[index];
-  const peek1 = n > 1 ? subjects[(index + 1) % n] : null;
-  const peek2 = n > 2 ? subjects[(index + 2) % n] : null;
+  const pageH = tablet ? Math.min(Math.round(height * 0.68), 640) : Math.max(480, height - 92);
+  const itemW = tablet ? Math.round(w * 0.46) : w;
+  const gap = tablet ? 14 : 0;
+  const interval = itemW + gap;
 
-  const cardBase = {
-    position: "absolute" as const,
-    width: CARD_W,
-    height: CARD_H,
-    borderRadius: 28,
-    overflow: "hidden" as const,
-    backgroundColor: "#222",
-  };
-
-  function Face({ sub, big }: { sub: DeckSubject; big?: boolean }) {
-    return (
-      <>
-        {sub.image ? (
-          <Image source={sub.image} style={{ position: "absolute", width: "100%", height: "100%" }} resizeMode="cover" />
-        ) : (
-          <View style={{ position: "absolute", width: "100%", height: "100%", backgroundColor: sub.accent, alignItems: "center", justifyContent: "center" }}>
-            <View style={{ position: "absolute", width: "100%", height: "55%", top: 0, backgroundColor: sub.accentLight, opacity: 0.55 }} />
-            <Text style={{ fontSize: 96 }}>{sub.icon}</Text>
-          </View>
-        )}
-        {/* darkening scrim so the title stays readable on any photo */}
-        <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "46%", backgroundColor: "rgba(10,8,6,0.62)" }} />
-        <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "22%", backgroundColor: "rgba(10,8,6,0.3)" }} />
-        {big && sub.tier && (
-          <View style={{ position: "absolute", top: 16, right: 16, width: 36, height: 36, borderRadius: 18, backgroundColor: "white", alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontSize: 19 }}>{sub.tier.emoji}</Text>
-          </View>
-        )}
-        <View style={{ position: "absolute", left: 22, right: 22, bottom: 22 }}>
-          <Text style={{ color: "white", fontSize: 32, fontWeight: "800" }}>{sub.name}</Text>
-          {!!sub.tagline && <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 16, marginTop: 4 }}>{sub.tagline}</Text>}
-          {big && (
-            <View style={{ alignSelf: "flex-start", marginTop: 14, backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 9 }}>
-              <Text style={{ fontWeight: "700", color: colors.ink }}>{sub.comingSoon ? "Coming soon" : "Tap to explore →"}</Text>
-            </View>
-          )}
-        </View>
-      </>
-    );
+  function goTo(i: number) {
+    const t = ((i % n) + n) % n; // wraps at both ends
+    list.current?.scrollToOffset({ offset: t * interval, animated: true });
   }
 
   return (
-    <View style={{ alignItems: "center" }}>
-      <View style={{ width: CARD_W, height: CARD_H + 30 }}>
-        {peek2 && (
-          <View style={[cardBase, { top: 28, transform: [{ scale: 0.86 }], opacity: 0.5 }]}>
-            <Face sub={peek2} />
-          </View>
-        )}
-        {peek1 && (
-          <Animated.View style={[cardBase, { top: 14, transform: [{ scale: nextScale }], opacity: 0.9 }]}>
-            <Face sub={peek1} />
-          </Animated.View>
-        )}
-        <Animated.View
-          {...pan.panHandlers}
-          style={[
-            cardBase,
-            { top: 0, transform: [{ translateX: pos.x }, { translateY: pos.y }, { rotate }], shadowColor: s.accent, shadowOpacity: 0.4, shadowRadius: 24, shadowOffset: { width: 0, height: 16 }, elevation: 10 },
-          ]}
-        >
-          <TouchableOpacity
-            activeOpacity={0.95}
-            style={{ flex: 1 }}
-            disabled={s.comingSoon}
-            onPress={() => onOpenRef.current(subjectsRef.current[indexRef.current].id)}
-            accessibilityRole="button"
-            accessibilityLabel={`${s.name}. ${s.tagline}`}
-          >
-            <Face sub={s} big />
-          </TouchableOpacity>
-        </Animated.View>
-      </View>
-
-      <View style={{ width: CARD_W, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 }}>
-        <TouchableOpacity
-          onPress={() => n > 1 && goTo((i) => (i - 1 + nRef.current) % nRef.current)}
-          accessibilityLabel="Previous subject"
-          style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: "white", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 6, elevation: 3 }}
-        >
-          <Text style={{ fontSize: 22, fontWeight: "700", color: colors.ink }}>‹</Text>
-        </TouchableOpacity>
-        <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-          {subjects.map((x, i) => (
-            <View key={x.id} style={{ height: 8, width: i === index ? 22 : 8, borderRadius: 4, backgroundColor: i === index ? s.accent : "rgba(0,0,0,0.15)" }} />
-          ))}
+    <View onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))} style={{ width: "100%" }}>
+      {w > 0 && (
+        <View style={{ height: pageH + (tablet ? 36 : 0) }}>
+          <AnimatedFlatList
+            ref={list as any}
+            data={subjects}
+            keyExtractor={(s) => s.id}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={interval}
+            snapToAlignment="start"
+            disableIntervalMomentum
+            contentContainerStyle={tablet ? { paddingHorizontal: 16, paddingTop: 18, gap } : undefined}
+            onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true })}
+            scrollEventThrottle={16}
+            onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / interval))}
+            getItemLayout={(_, index) => ({ length: interval, offset: interval * index, index })}
+            renderItem={({ item: s, index: i }) => {
+              const input = [(i - 1) * interval, i * interval, (i + 1) * interval];
+              const imgX = scrollX.interpolate({ inputRange: input, outputRange: [-itemW * 0.28, 0, itemW * 0.28], extrapolate: "clamp" });
+              const textX = scrollX.interpolate({ inputRange: input, outputRange: [itemW * 0.12, 0, -itemW * 0.12], extrapolate: "clamp" });
+              const textO = scrollX.interpolate({ inputRange: input, outputRange: [0, 1, 0], extrapolate: "clamp" });
+              const scale = tablet ? scrollX.interpolate({ inputRange: input, outputRange: [0.94, 1, 0.94], extrapolate: "clamp" }) : 1;
+              return (
+                <Animated.View
+                  style={{
+                    width: itemW,
+                    height: pageH,
+                    overflow: "hidden",
+                    borderRadius: tablet ? 28 : 0,
+                    transform: [{ scale: scale as any }],
+                    backgroundColor: "#222",
+                  }}
+                >
+                  <Pressable
+                    style={{ flex: 1 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${s.name}. ${s.tagline}`}
+                    onPress={(e) => {
+                      const x = e.nativeEvent.locationX / itemW;
+                      if (!tablet && x < 0.25) return goTo(i - 1);
+                      if (!tablet && x > 0.75) return goTo(i + 1);
+                      if (!s.comingSoon) onOpen(s.id);
+                    }}
+                  >
+                    <Animated.View style={{ position: "absolute", top: 0, bottom: 0, left: -itemW * 0.2, right: -itemW * 0.2, transform: [{ translateX: imgX }] }}>
+                      <Backdrop s={s} />
+                    </Animated.View>
+                    <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "55%", backgroundColor: "rgba(10,8,6,0.6)" }} />
+                    <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "28%", backgroundColor: "rgba(10,8,6,0.3)" }} />
+                    {!!s.tier && (
+                      <View style={{ position: "absolute", top: tablet ? 16 : 56, right: 16, width: 36, height: 36, borderRadius: 18, backgroundColor: "white", alignItems: "center", justifyContent: "center" }}>
+                        <Text style={{ fontSize: 19 }}>{s.tier.emoji}</Text>
+                      </View>
+                    )}
+                    <Animated.View style={{ position: "absolute", left: 24, right: 24, bottom: tablet ? 28 : 36, opacity: textO, transform: [{ translateX: textX }] }}>
+                      <Text style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "800", letterSpacing: 2.4, marginBottom: 8 }}>
+                        {String(i + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}
+                      </Text>
+                      <Text style={{ color: "white", fontSize: tablet ? 34 : 44, fontWeight: "800", lineHeight: tablet ? 38 : 48 }}>{s.name}</Text>
+                      {!!s.tagline && <Text style={{ color: "rgba(255,255,255,0.88)", fontSize: 17, marginTop: 6 }}>{s.tagline}</Text>}
+                      <View style={{ alignSelf: "flex-start", marginTop: 18, backgroundColor: "white", borderRadius: 999, paddingHorizontal: 22, paddingVertical: 13 }}>
+                        <Text style={{ fontWeight: "700", fontSize: 16, color: colors.ink }}>{s.comingSoon ? "Coming soon" : "Watch trailer ▶"}</Text>
+                      </View>
+                    </Animated.View>
+                  </Pressable>
+                </Animated.View>
+              );
+            }}
+          />
+          {/* Stories-style segmented progress (phones) */}
+          {!tablet && (
+            <View pointerEvents="none" style={{ position: "absolute", top: 52, left: 12, right: 12, flexDirection: "row", gap: 5 }}>
+              {subjects.map((x, i) => (
+                <View key={x.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.35)", overflow: "hidden" }}>
+                  <View style={{ height: 3, width: i <= page ? "100%" : "0%", backgroundColor: "white" }} />
+                </View>
+              ))}
+            </View>
+          )}
+          {tablet && n > 2 && (
+            <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 6 }}>
+              {subjects.map((x, i) => (
+                <TouchableOpacity key={x.id} onPress={() => goTo(i)} hitSlop={8}>
+                  <View style={{ height: 8, width: i === page ? 22 : 8, borderRadius: 4, backgroundColor: i === page ? colors.ink : "rgba(0,0,0,0.18)" }} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
-        <TouchableOpacity
-          onPress={() => flyOut(-1)}
-          accessibilityLabel="Next subject"
-          style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" }}
-        >
-          <Text style={{ fontSize: 22, fontWeight: "700", color: "white" }}>›</Text>
-        </TouchableOpacity>
-      </View>
+      )}
     </View>
   );
 }

@@ -3,7 +3,7 @@
 import SubscriptionBanner from "@/components/SubscriptionBanner";
 
 type Props = {
-  subject: { id: string; name: string; tagline?: string; description?: string; trailerUrl?: string; posterUrl?: string; icon?: string };
+  subject: { id: string; name: string; tagline?: string; description?: string; trailerUrl?: string; posterUrl?: string; images?: string[]; icon?: string };
   image?: string;
   accent: string;
   accentLight: string;
@@ -19,7 +19,7 @@ function isEmbed(url: string) {
 export default function SubjectDetail({ subject, image, accent, accentLight, onBack, onTryPreview }: Props) {
   const poster = subject.posterUrl || image;
   return (
-    <div className="pb-16 max-w-2xl mx-auto">
+    <div className="pb-16 max-w-2xl lg:max-w-3xl mx-auto">
       <button onClick={onBack} className="text-sm text-ink/50 mb-4">← Subjects</button>
 
       <div className="rounded-3xl overflow-hidden shadow-xl mb-6" style={{ background: accentLight }}>
@@ -51,6 +51,17 @@ export default function SubjectDetail({ subject, image, accent, accentLight, onB
           {subject.description && <p className="text-sm text-ink/70 mt-3 leading-relaxed whitespace-pre-line">{subject.description}</p>}
         </div>
       </div>
+
+      {Array.isArray(subject.images) && subject.images.length > 0 && (
+        <div className="-mx-4 md:mx-0 mb-6">
+          <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory px-4 md:px-0 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {subject.images.slice(0, 6).map((src, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={i} src={src} alt={`${subject.name} ${i + 1}`} loading="lazy" className="snap-center h-56 md:h-64 w-auto max-w-[85%] rounded-2xl object-cover flex-shrink-0 shadow" />
+            ))}
+          </div>
+        </div>
+      )}
 
       <h2 className="font-display text-xl font-semibold mb-2">Sign up to unlock {subject.name}</h2>
       <p className="text-sm text-ink/60 mb-3">Every masterclass in every subject. Choose weekly or annual, cancel any time.</p>
