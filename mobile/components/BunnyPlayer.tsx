@@ -15,6 +15,9 @@ type Props = {
   onPlayingChange?: (playing: boolean) => void;
   onEnded?: () => void;
   onError?: (message: string) => void;
+  // Resume position (seconds) applied once when the player is ready — used when the same lesson is
+  // moved between the inline panel and theatre mode.
+  startAt?: number;
 };
 
 // Bunny's embed player is remote-controlled with the Player.js library (hosted by Bunny — see
@@ -23,7 +26,7 @@ type Props = {
 // domains" hotlink protection accepts it. Events flow out through ReactNativeWebView.postMessage;
 // commands flow in through window.__cmd (see injectJavaScript below). The player's own control bar
 // (fullscreen, speed, seek bar) is untouched — our rewind/forward/next buttons sit around it.
-function buildHtml(embedUrl: string): string {
+function buildHtml(embedUrl: string, startAt: number): string {
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head><body>
 <script src="https://assets.mediadelivery.net/playerjs/playerjs-latest.min.js"></script>
@@ -47,6 +50,7 @@ function buildHtml(embedUrl: string): string {
     player = new playerjs.Player(frame);
     player.on('ready', function () {
       ready = true; send({ type: 'ready' });
+      if (${Math.max(0, Math.floor(startAt))} > 0) { player.setCurrentTime(${Math.max(0, Math.floor(startAt))}); player.play(); }
       player.on('timeupdate', function (d) { now = d.seconds; send({ type: 'time', seconds: d.seconds, duration: d.duration }); });
       player.on('play', function () { send({ type: 'state', playing: true }); });
       player.on('pause', function () { send({ type: 'state', playing: false }); });
@@ -59,11 +63,13 @@ function buildHtml(embedUrl: string): string {
 }
 
 const BunnyPlayer = forwardRef<BunnyPlayerHandle, Props>(function BunnyPlayer(
-  { embedUrl, onReady, onTime, onPlayingChange, onEnded, onError },
+  { embedUrl, onReady, onTime, onPlayingChange, onEnded, onError, startAt = 0 },
   ref
 ) {
   const webRef = useRef<WebView>(null);
-  const html = useMemo(() => buildHtml(embedUrl), [embedUrl]);
+  // startAt is read once at mount on purpose (a later change must not reload the player).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const html = useMemo(() => buildHtml(embedUrl, startAt), [embedUrl]);
 
   function cmd(payload: object) {
     webRef.current?.injectJavaScript(`window.__cmd && window.__cmd(${JSON.stringify(payload)}); true;`);
